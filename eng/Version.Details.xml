@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Dependencies>
-  <Source Uri="https://github.com/dotnet/dotnet" Mapping="wpf" Sha="0306f968a89b65e12593712eb984c952934cc869" BarId="343549" />
+  <Source Uri="https://github.com/dotnet/dotnet" Mapping="wpf" Sha="0306f968a89b65e12593712eb984c952934cc869" BarId="343671" />
   <ProductDependencies>
-    <Dependency Name="Microsoft.Private.Winforms" Version="11.0.2-servicing.26577.113">
+    <Dependency Name="Microsoft.Private.Winforms" Version="11.0.2-servicing.26579.107">
       <Uri>https://github.com/dotnet/dotnet</Uri>
       <Sha>0306f968a89b65e12593712eb984c952934cc869</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.Dotnet.WinForms.ProjectTemplates" Version="11.0.2-servicing.26577.113">
+    <Dependency Name="Microsoft.Dotnet.WinForms.ProjectTemplates" Version="11.0.2-servicing.26579.107">
       <Uri>https://github.com/dotnet/dotnet</Uri>
       <Sha>0306f968a89b65e12593712eb984c952934cc869</Sha>
     </Dependency>
@@ -18,7 +18,7 @@
       <Uri>https://github.com/dotnet/dotnet</Uri>
       <Sha>0306f968a89b65e12593712eb984c952934cc869</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.NETCore.Platforms" Version="11.0.2-servicing.26577.113">
+    <Dependency Name="Microsoft.NETCore.Platforms" Version="11.0.2-servicing.26579.107">
       <Uri>https://github.com/dotnet/dotnet</Uri>
       <Sha>0306f968a89b65e12593712eb984c952934cc869</Sha>
     </Dependency>
@@ -84,19 +84,19 @@
     </Dependency>
   </ProductDependencies>
   <ToolsetDependencies>
-    <Dependency Name="Microsoft.DotNet.Arcade.Sdk" Version="11.0.0-beta.26577.113">
+    <Dependency Name="Microsoft.DotNet.Arcade.Sdk" Version="11.0.0-beta.26579.107">
       <Uri>https://github.com/dotnet/dotnet</Uri>
       <Sha>0306f968a89b65e12593712eb984c952934cc869</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.CodeAnalysis" Version="11.0.0-beta.26577.113">
+    <Dependency Name="Microsoft.DotNet.CodeAnalysis" Version="11.0.0-beta.26579.107">
       <Uri>https://github.com/dotnet/dotnet</Uri>
       <Sha>0306f968a89b65e12593712eb984c952934cc869</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.Helix.Sdk" Version="11.0.0-beta.26577.113">
+    <Dependency Name="Microsoft.DotNet.Helix.Sdk" Version="11.0.0-beta.26579.107">
       <Uri>https://github.com/dotnet/dotnet</Uri>
       <Sha>0306f968a89b65e12593712eb984c952934cc869</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.GenAPI" Version="11.0.0-beta.26577.113">
+    <Dependency Name="Microsoft.DotNet.GenAPI" Version="11.0.0-beta.26579.107">
       <Uri>https://github.com/dotnet/dotnet</Uri>
       <Sha>0306f968a89b65e12593712eb984c952934cc869</Sha>
     </Dependency>
@@ -109,7 +109,7 @@
       <Uri>https://github.com/dotnet/dotnet</Uri>
       <Sha>e9f665e52848a3615736c099e5631af531b66a5c</Sha>
     </Dependency>
-    <Dependency Name="System.Private.Windows.Core.TestUtilities" Version="11.0.2-servicing.26577.113">
+    <Dependency Name="System.Private.Windows.Core.TestUtilities" Version="11.0.2-servicing.26579.107">
       <Uri>https://github.com/dotnet/dotnet</Uri>
       <Sha>0306f968a89b65e12593712eb984c952934cc869</Sha>
     </Dependency>

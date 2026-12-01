@@ -950,18 +950,11 @@ namespace Microsoft.Build.Tasks.Windows
             return firstTargetsImport;
         }
 
-        private static bool IsSdkTargetsImport(XmlElement import)
-        {
-            if (string.IsNullOrEmpty(import.GetAttribute("Sdk")))
-            {
-                return false;
-            }
-
-            string project = import.GetAttribute("Project");
-            return string.Equals(project, "Sdk.targets", StringComparison.OrdinalIgnoreCase) ||
-                project.EndsWith(@"\Sdk.targets", StringComparison.OrdinalIgnoreCase) ||
-                project.EndsWith("/Sdk.targets", StringComparison.OrdinalIgnoreCase);
-        }
+        // "Sdk.targets" is the file MSBuild imports implicitly at the bottom for <Project Sdk="...">;
+        // the Sdk attribute alone cannot distinguish it from the "Sdk.props" import at the top.
+        private static bool IsSdkTargetsImport(XmlElement import) =>
+            !string.IsNullOrEmpty(import.GetAttribute("Sdk")) &&
+            string.Equals(import.GetAttribute("Project"), "Sdk.targets", StringComparison.OrdinalIgnoreCase);
 
         private static bool IsElement(XmlNode node, string localName) =>
             node is XmlElement element && string.Equals(element.LocalName, localName, StringComparison.Ordinal);

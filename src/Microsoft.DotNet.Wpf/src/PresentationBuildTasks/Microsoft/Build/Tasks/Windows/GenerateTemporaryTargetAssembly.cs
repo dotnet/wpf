@@ -962,39 +962,36 @@ namespace Microsoft.Build.Tasks.Windows
         private static bool IsTargetsImport(XmlElement import) =>
             import.GetAttribute("Project").EndsWith(".targets", StringComparison.OrdinalIgnoreCase);
 
-        /// <summary>
-        /// Returns the node before which the assembly identity properties should be inserted so that they are
-        /// evaluated after every import that precedes <paramref name="firstImportToMove"/> in
-        /// <paramref name="importGroup"/>, but before <paramref name="firstImportToMove"/> itself (Sdk.targets).
-        /// If the group has earlier imports, it is split in two so that the properties can be placed between them.
-        /// </summary>
-        /// <remarks>
-        /// MSBuild evaluates an ImportGroup condition once, before any of its imports. After a split, each half would
-        /// evaluate the condition separately, and an import in the first half could change a property it uses.
-        /// To keep the original behavior, the condition is evaluated once in front of the group into a property, and
-        /// both halves test that property instead. For example:
-        /// <code>
-        /// &lt;ImportGroup Condition="'$(X)' == 'true'"&gt;
-        ///   &lt;Import Project="A.targets" /&gt;
-        ///   &lt;Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" /&gt;
-        /// &lt;/ImportGroup&gt;
-        /// </code>
-        /// becomes
-        /// <code>
-        /// &lt;PropertyGroup&gt;
-        ///   &lt;_WpfTempProjectImportGroupCondition&gt;false&lt;/_WpfTempProjectImportGroupCondition&gt;
-        ///   &lt;_WpfTempProjectImportGroupCondition Condition="'$(X)' == 'true'"&gt;true&lt;/_WpfTempProjectImportGroupCondition&gt;
-        /// &lt;/PropertyGroup&gt;
-        /// &lt;ImportGroup Condition="'$(_WpfTempProjectImportGroupCondition)' == 'true'"&gt;
-        ///   &lt;Import Project="A.targets" /&gt;
-        /// &lt;/ImportGroup&gt;
-        /// &lt;!-- identity properties are inserted here --&gt;
-        /// &lt;ImportGroup Condition="'$(_WpfTempProjectImportGroupCondition)' == 'true'"&gt;
-        ///   &lt;Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" /&gt;
-        /// &lt;/ImportGroup&gt;
-        /// </code>
-        /// so that A.targets setting X to false cannot stop Sdk.targets from being imported.
-        /// </remarks>
+        // Returns the node before which the assembly identity properties should be inserted, so that they are
+        // evaluated after every import that precedes firstImportToMove (Sdk.targets) in importGroup, but before
+        // firstImportToMove itself. If the group has earlier imports, it is split in two so that the properties
+        // can be placed between the halves.
+        //
+        // MSBuild evaluates an ImportGroup condition once, before any of its imports. After a split, each half
+        // would evaluate the condition separately, and an import in the first half could change a property it
+        // uses. To keep the original behavior, the condition is evaluated once in front of the group into a
+        // property, and both halves test that property instead. For example:
+        //
+        //  <ImportGroup Condition="'$(X)' == 'true'">
+        //    <Import Project="A.targets" />
+        //    <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+        //  </ImportGroup>
+        //
+        // becomes
+        //
+        //  <PropertyGroup>
+        //    <_WpfTempProjectImportGroupCondition>false</_WpfTempProjectImportGroupCondition>
+        //    <_WpfTempProjectImportGroupCondition Condition="'$(X)' == 'true'">true</_WpfTempProjectImportGroupCondition>
+        //  </PropertyGroup>
+        //  <ImportGroup Condition="'$(_WpfTempProjectImportGroupCondition)' == 'true'">
+        //    <Import Project="A.targets" />
+        //  </ImportGroup>
+        //  <!-- identity properties are inserted here -->
+        //  <ImportGroup Condition="'$(_WpfTempProjectImportGroupCondition)' == 'true'">
+        //    <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+        //  </ImportGroup>
+        //
+        // so that A.targets setting X to false cannot stop Sdk.targets from being imported.
         private static XmlNode SplitImportGroupBefore(
             XmlElement importGroup,
             XmlElement firstImportToMove)

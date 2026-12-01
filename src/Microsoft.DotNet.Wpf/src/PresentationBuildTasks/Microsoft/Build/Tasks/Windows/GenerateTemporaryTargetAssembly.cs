@@ -913,7 +913,7 @@ namespace Microsoft.Build.Tasks.Windows
                     continue;
                 }
 
-                if (string.Equals(element.Name, "Import", StringComparison.OrdinalIgnoreCase))
+                if (IsElement(element, "Import"))
                 {
                     if (IsSdkTargetsImport(element))
                     {
@@ -925,12 +925,11 @@ namespace Microsoft.Build.Tasks.Windows
                         firstTargetsImport = element;
                     }
                 }
-                else if (string.Equals(element.Name, "ImportGroup", StringComparison.OrdinalIgnoreCase))
+                else if (IsElement(element, "ImportGroup"))
                 {
                     foreach (XmlNode importNode in element.ChildNodes)
                     {
-                        if (importNode is not XmlElement import ||
-                            !string.Equals(import.Name, "Import", StringComparison.OrdinalIgnoreCase))
+                        if (importNode is not XmlElement import || !IsElement(import, "Import"))
                         {
                             continue;
                         }
@@ -964,6 +963,9 @@ namespace Microsoft.Build.Tasks.Windows
                 project.EndsWith("/Sdk.targets", StringComparison.OrdinalIgnoreCase);
         }
 
+        private static bool IsElement(XmlNode node, string localName) =>
+            node is XmlElement element && string.Equals(element.LocalName, localName, StringComparison.Ordinal);
+
         private static bool IsTargetsImport(XmlElement import) =>
             import.GetAttribute("Project").EndsWith(".targets", StringComparison.OrdinalIgnoreCase);
 
@@ -979,8 +981,7 @@ namespace Microsoft.Build.Tasks.Windows
                     break;
                 }
 
-                if (childNode is XmlElement element &&
-                    string.Equals(element.Name, "Import", StringComparison.OrdinalIgnoreCase))
+                if (IsElement(childNode, "Import"))
                 {
                     hasEarlierImport = true;
                     break;

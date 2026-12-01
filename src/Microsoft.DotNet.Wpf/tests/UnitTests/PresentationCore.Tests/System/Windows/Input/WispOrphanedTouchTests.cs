@@ -9,6 +9,132 @@ namespace System.Windows.Input;
 public sealed class WispOrphanedTouchTests
 {
     [WpfTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OrphanedContact_InvalidatesPendingOrDetachedReplay(bool detached)
+    {
+        using MouseStateScope state = new();
+        using TestStylusDevice contact = new(-1);
+        state.Activate(contact);
+        WispLogic.StagingAreaInputItemList queue = contact.TouchDevice.StoredStagingAreaItems;
+        queue.AddItem(new StagingAreaInputItem(false));
+        if (detached)
+        {
+            queue.Clear();
+        }
+        long version = queue.Version;
+
+        contact.TouchDevice.OnOrphaned();
+
+        Assert.Empty(queue);
+        Assert.NotEqual(version, queue.Version);
+        Assert.False(contact.TouchDevice.PromotingToOther);
+        Assert.Null(state.Logic.CurrentMousePromotionStylusDevice);
+    }
+
+    [WpfTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OrphanedContact_CancellationAtDeactivation_DoesNotRestorePromotion(bool reenable)
+    {
+        using MouseStateScope state = new();
+        using TestStylusDevice contact = new(-1);
+        state.Activate(contact);
+        contact.TouchDevice.OnOrphaned();
+        if (reenable)
+        {
+            state.Reenable(contact);
+        }
+        bool cancelled = false;
+        bool promotingAfterCancellation = true;
+        EventHandler cancel = (_, _) =>
+        {
+            ((IManipulator)contact.TouchDevice).ManipulationEnded(cancel: true);
+            cancelled = true;
+            promotingAfterCancellation = contact.TouchDevice.PromotingToOther;
+        };
+        contact.TouchDevice.Deactivated += cancel;
+        try
+        {
+            contact.TouchDevice.OnDeactivate();
+
+            Assert.True(cancelled);
+            Assert.False(promotingAfterCancellation);
+            Assert.Empty(contact.TouchDevice.StoredStagingAreaItems);
+            Assert.Equal(MouseButtonState.Released, state.Logic.GetMouseLeftOrRightButtonState(true));
+        }
+        finally
+        {
+            contact.TouchDevice.Deactivated -= cancel;
+        }
+    }
+
+    [WpfTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OrphanedContact_NullPromotionOwner_DoesNotReplayStoredInput(bool reenable)
+    {
+        using MouseStateScope state = new();
+        using TestStylusDevice contact = new(-1);
+        state.Activate(contact);
+        contact.TouchDevice.OnOrphaned();
+        if (reenable)
+        {
+            state.Reenable(contact);
+        }
+        Assert.Null(state.Logic.CurrentMousePromotionStylusDevice);
+        StylusEventArgs input = new(contact.StylusDevice, 0)
+        {
+            RoutedEvent = Stylus.StylusDownEvent
+        };
+        StagingAreaInputItem item = new(false);
+        item.Reset(input, null);
+        contact.TouchDevice.StoredStagingAreaItems.AddItem(item);
+
+        state.Logic.PromoteStoredItemsToMouse(contact.TouchDevice);
+
+        Assert.Equal(RawMouseActions.AbsoluteMove,
+            contact.GetMouseActionsFromStylusEventAndPlaybackCachedDown(Stylus.StylusMoveEvent, input));
+        Assert.False(contact.SentMouseDown);
+        Assert.Equal(MouseButtonState.Released, state.Logic.GetMouseLeftOrRightButtonState(true));
+    }
+
+    [WpfTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OrphanedContact_UpAfterReenable_ResetsDeviceState(bool newerContactActive)
+    {
+        using MouseStateScope state = new();
+        using TestStylusDevice contact = new(-1);
+        using TestStylusDevice newer = new(-2);
+        state.Activate(contact);
+        state.Press(contact, left: true);
+        // State a tap leaves behind until its up is promoted.
+        MouseStateScope.Set(contact, "_fBlockMouseMoveChanges", true);
+        MouseStateScope.Set(contact, "_seenDoubleTapGesture", true);
+        MouseStateScope.Set(contact, "_sawMouseButton1Down", true);
+        contact.TouchDevice.OnOrphaned();
+        if (newerContactActive)
+        {
+            state.Activate(newer);
+        }
+        state.Reenable(contact);
+        StylusEventArgs up = new(contact.StylusDevice, 0) { RoutedEvent = Stylus.StylusUpEvent };
+        StagingAreaInputItem item = new(false);
+        item.Reset(up, null);
+
+        typeof(WispLogic).GetMethod("PromoteMainUpToTouch", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(state.Logic, [contact, item]);
+
+        Assert.False(contact.TouchDevice.IsActive);
+        Assert.False(MouseStateScope.Get<bool>(contact, "_seenDoubleTapGesture"));
+        Assert.False(MouseStateScope.Get<bool>(contact, "_sawMouseButton1Down"));
+        Assert.Equal(RawMouseActions.AbsoluteMove,
+            contact.GetMouseActionsFromStylusEventAndPlaybackCachedDown(Stylus.StylusMoveEvent, up));
+        Assert.Equal(MouseButtonState.Released, state.Logic.GetMouseLeftOrRightButtonState(true));
+    }
+
+    [WpfTheory]
     [InlineData(true)]
     [InlineData(false)]
     public void OrphanedContact_ReenableBeforeUp_DoesNotRestoreAbandonedPress(bool left)
@@ -165,6 +291,9 @@ public sealed class WispOrphanedTouchTests
 
         internal static void Set(TestStylusDevice stylus, string field, object value) =>
             typeof(WispStylusDevice).GetField(field, PrivateInstance)!.SetValue(stylus, value);
+
+        internal static T Get<T>(TestStylusDevice stylus, string field) =>
+            (T)typeof(WispStylusDevice).GetField(field, PrivateInstance)!.GetValue(stylus)!;
 
         internal void Activate(TestStylusDevice stylus) => stylus.TouchDevice.OnActivate();
 

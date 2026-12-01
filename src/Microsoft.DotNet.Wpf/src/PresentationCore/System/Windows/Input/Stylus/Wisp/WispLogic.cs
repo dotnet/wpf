@@ -1,4 +1,4 @@
-﻿// Licensed to the .NET Foundation under one or more agreements.
+// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using MS.Internal;
@@ -1629,6 +1629,15 @@ namespace System.Windows.Input.StylusWisp
 
                 bool promotingToOther = touchDevice.PromotingToOther;
 
+                // An orphaned contact never promotes its up, so the reset done by the
+                // promoted mouse up would not run. Reset here so stale state on this
+                // device does not leak into the next contact that reuses it.
+                if (touchDevice.IsOrphaned)
+                {
+                    shouldPromoteToMouse = false;
+                    stylusDevice.ResetStateForStylusUp();
+                }
+
                 // PromoteMainToMouse is an outbound call that may have a nested message pump.
                 // Hence deactivate the touch device before calling it incase it
                 // turns out to be a blocking call.
@@ -1703,6 +1712,11 @@ namespace System.Windows.Input.StylusWisp
 
         private bool ShouldPromoteToMouse(WispStylusDevice stylusDevice)
         {
+            if (stylusDevice.TouchDevice.IsOrphaned)
+            {
+                return false;
+            }
+
             if (CurrentMousePromotionStylusDevice == null ||
                 CurrentMousePromotionStylusDevice == stylusDevice)
             {

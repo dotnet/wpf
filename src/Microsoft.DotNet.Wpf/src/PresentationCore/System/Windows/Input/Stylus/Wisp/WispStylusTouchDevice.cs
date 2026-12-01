@@ -82,7 +82,7 @@ namespace System.Windows.Input.StylusWisp
         protected override void OnManipulationEnded(bool cancel)
         {
             base.OnManipulationEnded(cancel);
-            if (cancel)
+            if (cancel && !IsOrphaned)
             {
                 // Set PromotingToOther to true because the
                 // the manipulation has been canceled and hence
@@ -125,6 +125,14 @@ namespace System.Windows.Input.StylusWisp
 
         protected override void OnOrphanedImpl()
         {
+            if (_storedStagingAreaItems != null)
+            {
+                _storedStagingAreaItems.Clear();
+                // Invalidate replay even if it has already detached and emptied the queue.
+                _storedStagingAreaItems.IncrementVersion();
+            }
+            PromotingToOther = false;
+
             // The window was disabled.  Windows sent it WM_CANCELMODE, which already released mouse
             // capture, and this device's mouse up will not be delivered.  Drop its promoted mouse
             // press and give up mouse promotion so touches in the enabled (e.g. modal dialog) window

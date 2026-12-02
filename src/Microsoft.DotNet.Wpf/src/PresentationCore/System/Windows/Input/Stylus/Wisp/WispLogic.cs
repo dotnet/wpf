@@ -2025,6 +2025,15 @@ namespace System.Windows.Input.StylusWisp
             return updated;
         }
 
+        /// <summary>
+        /// Releases a mouse button press a stylus device promoted but can no longer promote the up for
+        /// (see <see cref="WispStylusDevice.AbandonPromotedMouseButton"/>).  No mouse up is raised.
+        /// </summary>
+        internal void AbandonPromotedMouseButton(RawMouseActions release)
+        {
+            UpdateMouseButtonState(release);
+        }
+
         private void UpdateMouseState()
         {
             MouseDevice mouseDevice = _inputManager.PrimaryMouseDevice;

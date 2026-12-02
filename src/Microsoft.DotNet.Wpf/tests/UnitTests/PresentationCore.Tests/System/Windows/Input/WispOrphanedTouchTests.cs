@@ -135,6 +135,35 @@ public sealed class WispOrphanedTouchTests
     }
 
     [WpfTheory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void AbandonedPress_DoesNotReleaseButtonPressedByOthers(bool left, bool orphan)
+    {
+        using MouseStateScope state = new();
+        using TestStylusDevice contact = new(-1);
+        state.Activate(contact);
+        // The button is already pressed, e.g. by the physical mouse.
+        Assert.True(state.Logic.UpdateMouseButtonState(Press(left)));
+        MouseStateScope.Set(contact, "_fInAir", false);
+        MouseStateScope.Set(contact, "_fLeftButtonDownTrigger", left);
+        Assert.False(contact.PromoteMouseButtonPress(Press(left)));
+
+        if (orphan)
+        {
+            contact.TouchDevice.OnOrphaned();
+        }
+        else
+        {
+            contact.AbandonPromotedMouseButton();
+        }
+
+        Assert.Equal(MouseButtonState.Pressed, state.Logic.GetMouseLeftOrRightButtonState(left));
+        Assert.Equal(RawMouseActions.None, state.Up(contact));
+    }
+
+    [WpfTheory]
     [InlineData(true)]
     [InlineData(false)]
     public void OrphanedContact_ReenableBeforeUp_DoesNotRestoreAbandonedPress(bool left)
@@ -302,8 +331,7 @@ public sealed class WispOrphanedTouchTests
             Set(stylus, "_fInAir", false);
             Set(stylus, "_fGestureWasFired", true);
             Set(stylus, "_fLeftButtonDownTrigger", left);
-            Assert.True(Logic.UpdateMouseButtonState(WispOrphanedTouchTests.Press(left)));
-            Set(stylus, "_promotedMouseState", MouseButtonState.Pressed);
+            Assert.True(stylus.PromoteMouseButtonPress(WispOrphanedTouchTests.Press(left)));
         }
 
         internal void Reenable(TestStylusDevice stylus)

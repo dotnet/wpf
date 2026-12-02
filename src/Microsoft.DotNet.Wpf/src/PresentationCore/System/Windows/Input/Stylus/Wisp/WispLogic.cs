@@ -3561,6 +3561,8 @@ namespace System.Windows.Input.StylusWisp
 
                 if (disabled)
                 {
+                    // Orphan last: abandoning a promoted press changes the mouse button state, so any
+                    // per-source cleanup on disable that depends on the prior state must run before this.
                     OrphanTouchDevices(sourceHit);
                 }
             }
@@ -3593,6 +3595,11 @@ namespace System.Windows.Input.StylusWisp
         /// processing their input) cannot deliver further input until their up arrives.  Orphan them so
         /// they do not prevent touches in other (e.g. dialog) windows from becoming primary.
         /// </summary>
+        /// <remarks>
+        /// Only contacts on the source that received WM_ENABLE are orphaned.  Child HwndSources (e.g. hosted
+        /// via HwndHost) are not sent WM_ENABLE when their top-level window is disabled, and sources removed
+        /// through UnRegisterHwndForInput are not handled here either; contacts on those stay active until their up.
+        /// </remarks>
         private void OrphanTouchDevices(PresentationSource source)
         {
             foreach (TabletDevice tabletDevice in TabletDevices)

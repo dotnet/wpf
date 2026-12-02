@@ -3559,7 +3559,7 @@ namespace System.Windows
         {
             // DoubleToInt rounds halves away from zero before the conversion to int, so the
             // bounds are exclusive and accept every value that still fits in an int.
-            return value > (double)int.MinValue - 0.5 && value < (double)int.MaxValue + 0.5;
+            return value is > (double)int.MinValue - 0.5 and < (double)int.MaxValue + 0.5;
         }
 
         private static void _OnDeviceLeftChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

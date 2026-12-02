@@ -205,8 +205,12 @@ namespace System.Windows.Input
         /// Marks this active device as orphaned: the window it is active in has been disabled
         /// (e.g. by Window.ShowDialog run while processing this device's input), so it cannot
         /// deliver further input until its up arrives.  An orphaned device stays active but does
-        /// not block other touches from becoming primary.
+        /// not block other touches from becoming primary, and stops being primary itself.
         /// </summary>
+        /// <remarks>
+        /// The base <see cref="TouchDevice"/> still lists the orphan as active, so
+        /// <see cref="TouchFrameEventArgs.GetPrimaryTouchPoint"/> keeps reporting it until its up.
+        /// </remarks>
         internal void OnOrphaned()
         {
             if (IsActive && !IsOrphaned)
@@ -214,6 +218,7 @@ namespace System.Windows.Input
                 IsOrphaned = true;
                 _orphanedDeviceCount++;
                 OnOrphanedImpl();
+                IsPrimary = false;
             }
         }
 

@@ -163,6 +163,22 @@ public sealed class WispOrphanedTouchTests
         Assert.Equal(RawMouseActions.None, state.Up(contact));
     }
 
+    [WpfFact]
+    public void OrphanedContact_IsNoLongerPrimary()
+    {
+        using MouseStateScope state = new();
+        using TestStylusDevice orphan = new(-1);
+        using TestStylusDevice newer = new(-2);
+        state.Activate(orphan);
+        Assert.True(orphan.TouchDevice.IsPrimary);
+
+        orphan.TouchDevice.OnOrphaned();
+        state.Activate(newer);
+
+        Assert.False(orphan.TouchDevice.IsPrimary);
+        Assert.True(newer.TouchDevice.IsPrimary);
+    }
+
     [WpfTheory]
     [InlineData(true)]
     [InlineData(false)]

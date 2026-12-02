@@ -3565,21 +3565,25 @@ namespace System.Windows.Input.StylusWisp
                 }
             }
 
-            // An orphaned contact has abandoned its press. Re-enabling must not restore it
-            // or overwrite a newer contact's mouse state.
-            if (!disabled && _currentStylusDevice != null &&
-                _currentStylusDevice.ActiveTouchDevice?.IsOrphaned != true)
+            // See if we need to update the mouse state when going enabled.
+            if (!disabled && _currentStylusDevice != null)
             {
-                // If we are in air or have not fired down the set mouse in up state.
-                if (_currentStylusDevice.InAir || !_currentStylusDevice.GestureWasFired)
+                // An orphaned contact has abandoned its press. Re-enabling must not restore it
+                // or overwrite a newer contact's mouse state. Only the stylus-derived state below
+                // is skipped; any other mouse state reconciliation on re-enable must stay outside.
+                if (_currentStylusDevice.ActiveTouchDevice?.IsOrphaned != true)
                 {
-                    _mouseLeftButtonState = MouseButtonState.Released;
-                    _mouseRightButtonState = MouseButtonState.Released;
-                }
-                else
-                {
-                    _mouseLeftButtonState = _currentStylusDevice.LeftIsActiveMouseButton ? MouseButtonState.Pressed : MouseButtonState.Released;
-                    _mouseRightButtonState = !_currentStylusDevice.LeftIsActiveMouseButton ? MouseButtonState.Pressed : MouseButtonState.Released;
+                    // If we are in air or have not fired down the set mouse in up state.
+                    if (_currentStylusDevice.InAir || !_currentStylusDevice.GestureWasFired)
+                    {
+                        _mouseLeftButtonState = MouseButtonState.Released;
+                        _mouseRightButtonState = MouseButtonState.Released;
+                    }
+                    else
+                    {
+                        _mouseLeftButtonState = _currentStylusDevice.LeftIsActiveMouseButton ? MouseButtonState.Pressed : MouseButtonState.Released;
+                        _mouseRightButtonState = !_currentStylusDevice.LeftIsActiveMouseButton ? MouseButtonState.Pressed : MouseButtonState.Released;
+                    }
                 }
             }
         }

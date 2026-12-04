@@ -1,4 +1,4 @@
-﻿// Licensed to the .NET Foundation under one or more agreements.
+// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using MS.Internal;
@@ -1667,13 +1667,10 @@ namespace System.Windows.Input.StylusWisp
 
                     _needToSendMouseDown = false; // We've sent down, don't send again.
 
-                    // Update the state we report to the mouse (GetButtonState).
-                    _promotedMouseState = MouseButtonState.Pressed;
-
                     RawMouseActions actions = _fLeftButtonDownTrigger ? RawMouseActions.Button1Press : RawMouseActions.Button2Press;
 
                     // StylusLogic manages the mouse state reported to the MouseDevice to deal with multiple stylusdevice input.
-                    if (_stylusLogic.UpdateMouseButtonState(actions))
+                    if (PromoteMouseButtonPress(actions))
                     {
                         // See if we need to set the Mouse Activate flag.
                         InputManager inputManager = (InputManager)Dispatcher.InputManager;
@@ -1835,6 +1832,40 @@ namespace System.Windows.Input.StylusWisp
             {
                 _promotedMouseState = MouseButtonState.Released;
             }
+            _ownsPromotedMouseButton = false;
+        }
+
+        /// <summary>
+        /// Marks the promoted mouse button as pressed and presses it in the shared mouse state.
+        /// Returns true if this device's press changed the shared state (i.e. it owns the press).
+        /// </summary>
+        internal bool PromoteMouseButtonPress(RawMouseActions actions)
+        {
+            // Update the state we report to the mouse (GetButtonState).
+            _promotedMouseState = MouseButtonState.Pressed;
+            _ownsPromotedMouseButton = _stylusLogic.UpdateMouseButtonState(actions);
+            return _ownsPromotedMouseButton;
+        }
+
+        /// <summary>
+        /// Drops the mouse button press promoted for this device without promoting a mouse up.
+        /// Used when the up for this device can no longer be delivered as a mouse up because its
+        /// window was disabled (e.g. by a modal dialog).  Disabling the window sends it WM_CANCELMODE,
+        /// which releases mouse capture, so this mirrors a real mouse whose button up is lost to the
+        /// disabled window.  A press this device did not make (the button was already pressed) is
+        /// left alone.
+        /// </summary>
+        internal void AbandonPromotedMouseButton()
+        {
+            if (_promotedMouseState == MouseButtonState.Pressed)
+            {
+                _promotedMouseState = MouseButtonState.Released;
+                if (_ownsPromotedMouseButton)
+                {
+                    _stylusLogic.AbandonPromotedMouseButton(_fLeftButtonDownTrigger ? RawMouseActions.Button1Release : RawMouseActions.Button2Release);
+                }
+            }
+            _ownsPromotedMouseButton = false;
         }
 
         /////////////////////////////////////////////////////////////////////
@@ -1901,6 +1932,14 @@ namespace System.Windows.Input.StylusWisp
 
                 return _touchDevice;
             }
+        }
+
+        /// <summary>
+        /// The touch device for this stylus device if it has been created and is active; otherwise null.
+        /// </summary>
+        internal WispStylusTouchDevice ActiveTouchDevice
+        {
+            get { return (_touchDevice?.IsActive ?? false) ? _touchDevice : null; }
         }
 
         internal void UpdateTouchActiveSource()
@@ -1983,6 +2022,8 @@ namespace System.Windows.Input.StylusWisp
 
         // Used to track the promoted mouse state.
         private MouseButtonState _promotedMouseState;
+        // Whether this device's promoted press changed the shared mouse button state.
+        private bool _ownsPromotedMouseButton;
 
         // real time pen input info that is tracked per stylus device
         private StylusPlugInCollection _nonVerifiedTarget;

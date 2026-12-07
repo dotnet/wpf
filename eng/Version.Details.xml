@@ -22,9 +22,9 @@
       <Uri>https://dev.azure.com/dnceng/internal/_git/dotnet-runtime</Uri>
       <Sha>9d2830390d962a3d36a049497d764036c6786837</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.Wpf.DncEng" Version="9.0.0-rtm.26575.2">
+    <Dependency Name="Microsoft.DotNet.Wpf.DncEng" Version="9.0.0-rtm.26607.3">
       <Uri>https://dev.azure.com/dnceng/internal/_git/dotnet-wpf-int</Uri>
-      <Sha>1ffb73de636c83921f94d23e53c8953fb56cae29</Sha>
+      <Sha>1361dd6ed758d9bb25b6c7cb80ae8e0f5d337c3d</Sha>
     </Dependency>
     <Dependency Name="System.Resources.Extensions" Version="9.0.23" CoherentParentDependency="Microsoft.Private.Winforms">
       <Uri>https://dev.azure.com/dnceng/internal/_git/dotnet-runtime</Uri>

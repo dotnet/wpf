@@ -719,6 +719,33 @@ public sealed class WispStylusTouchDeviceTests
         }
     }
 
+    [WpfTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CompletedReplay_SourceDisabled_ResetsStylusStateBeforeOrphaning(bool left)
+    {
+        using ReplayStylusDevice stylus = new();
+        using CompletedReplayScope replay = new(stylus);
+        FieldInfo sawMouseDown = typeof(WispStylusDevice).GetField(
+            "_sawMouseButton1Down", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        stylus.TouchDevice.OnActivate();
+        try
+        {
+            replay.Press(left);
+            sawMouseDown.SetValue(stylus, true);
+
+            replay.DisableSource();
+
+            Assert.False((bool)sawMouseDown.GetValue(stylus)!);
+            Assert.Equal(MouseButtonState.Released, replay.Logic.GetMouseLeftOrRightButtonState(left));
+            Assert.False(replay.Logic.CanPromoteCompletedTouch(stylus));
+        }
+        finally
+        {
+            stylus.TouchDevice.OnDeactivate();
+        }
+    }
+
     [WpfFact]
     public void CompletedReplay_NestedOperation_CancelsOnlyMatchingDevice()
     {
@@ -903,6 +930,13 @@ public sealed class WispStylusTouchDeviceTests
 
         internal void CancelSource(PresentationSource source) =>
             s_cancelSource.Invoke(Logic, new object[] { source });
+
+        // Mirrors the disable order in OnWindowEnableChanged; OrphanTouchDevices only enumerates tablet contacts.
+        internal void DisableSource()
+        {
+            CancelSource(_source);
+            _stylus.TouchDevice.OnOrphaned();
+        }
 
         internal void Press(bool left)
         {

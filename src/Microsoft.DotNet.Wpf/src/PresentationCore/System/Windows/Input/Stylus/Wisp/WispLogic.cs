@@ -3908,6 +3908,9 @@ namespace System.Windows.Input.StylusWisp
             {
                 if (disabled)
                 {
+                    // Must run before OrphanTouchDevices below. Orphaning abandons the promoted press and
+                    // bumps the button revision, after which a completed replay no longer owns the press
+                    // and retiring it would skip ResetStateForStylusUp.
                     CancelCompletedTouchPromotionsForSource(sourceHit);
                 }
 

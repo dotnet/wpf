@@ -638,6 +638,87 @@ public sealed class WispStylusTouchDeviceTests
         Assert.Equal(MouseButtonState.Released, replay.Logic.GetMouseLeftOrRightButtonState(true));
     }
 
+    [WpfTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CompletedReplay_ButtonAlreadyPressed_DoesNotClaimAnotherPress(bool left)
+    {
+        using ReplayStylusDevice stylus = new();
+        using TestStylusDevice other = new(-2);
+        using CompletedReplayScope replay = new(stylus);
+        Assert.True(replay.Logic.UpdateMouseButtonState(Press(left), other));
+
+        Assert.False(stylus.PromoteMouseButtonPress(Press(left)));
+        Assert.False(stylus.SentMouseDown);
+        stylus.AbandonPromotedMouseButton();
+
+        Assert.Equal(MouseButtonState.Pressed, replay.Logic.GetMouseLeftOrRightButtonState(left));
+    }
+
+    [WpfTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AbandonedPress_PhysicalTakeover_PreservesPressUntilPhysicalRelease(bool left)
+    {
+        using ReplayStylusDevice replayDevice = new();
+        using CompletedReplayScope replay = new(replayDevice);
+        replay.Press(left);
+        replay.ProcessMouseReport(Press(left));
+
+        replay.Logic.AbandonPromotedMouseButton(
+            left ? RawMouseActions.Button1Release : RawMouseActions.Button2Release);
+
+        Assert.Equal(MouseButtonState.Pressed, replay.Logic.GetMouseLeftOrRightButtonState(left));
+        replay.ProcessMouseReport(left ? RawMouseActions.Button1Release : RawMouseActions.Button2Release);
+        Assert.Equal(MouseButtonState.Released, replay.Logic.GetMouseLeftOrRightButtonState(left));
+    }
+
+    [WpfTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AbandonedPress_AlreadyReleased_DoesNotInvalidateButtonOwnership(bool left)
+    {
+        using ReplayStylusDevice stylus = new();
+        using CompletedReplayScope replay = new(stylus);
+        FieldInfo revision = typeof(WispLogic).GetField(
+            left ? "_mouseLeftButtonRevision" : "_mouseRightButtonRevision",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        object before = revision.GetValue(replay.Logic)!;
+
+        replay.Logic.AbandonPromotedMouseButton(
+            left ? RawMouseActions.Button1Release : RawMouseActions.Button2Release);
+
+        Assert.Equal(before, revision.GetValue(replay.Logic));
+        Assert.True(replay.Logic.CanPromoteCompletedTouch(stylus));
+        Assert.Equal(MouseButtonState.Released, replay.Logic.GetMouseLeftOrRightButtonState(left));
+    }
+
+    [WpfTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OrphanedContact_SourceEnabled_StillResynchronizesPhysicalTakeover(bool left)
+    {
+        using ReplayStylusDevice stylus = new();
+        using CompletedReplayScope replay = new(stylus);
+        stylus.TouchDevice.OnActivate();
+        try
+        {
+            replay.Press(left);
+            replay.ProcessMouseReport(Press(left));
+            stylus.TouchDevice.OnOrphaned();
+            using SystemStateMouseDevice mouse = new(MouseButtonState.Released, MouseButtonState.Released);
+
+            replay.Resynchronize(sourceEnabled: true);
+
+            Assert.False(stylus.SentMouseDown);
+            Assert.Equal(MouseButtonState.Released, replay.Logic.GetMouseLeftOrRightButtonState(left));
+        }
+        finally
+        {
+            stylus.TouchDevice.OnDeactivate();
+        }
+    }
+
     [WpfFact]
     public void CompletedReplay_NestedOperation_CancelsOnlyMatchingDevice()
     {
@@ -792,9 +873,6 @@ public sealed class WispStylusTouchDeviceTests
             typeof(WispLogic).GetMethod("PreProcessInput", PrivateInstance)!;
         private static readonly MethodInfo s_cancelSource =
             typeof(WispLogic).GetMethod("CancelCompletedTouchPromotionsForSource", PrivateInstance)!;
-        private static readonly FieldInfo s_promotedMouseState =
-            typeof(WispStylusDevice).GetField("_promotedMouseState", PrivateInstance)!;
-
         private readonly ReplayStylusDevice _stylus;
         private readonly object _promotion;
         private readonly object? _previous;
@@ -828,8 +906,9 @@ public sealed class WispStylusTouchDeviceTests
 
         internal void Press(bool left)
         {
-            Assert.True(Logic.UpdateMouseButtonState(WispStylusTouchDeviceTests.Press(left), _stylus));
-            s_promotedMouseState.SetValue(_stylus, MouseButtonState.Pressed);
+            typeof(WispStylusDevice).GetField("_fLeftButtonDownTrigger", PrivateInstance)!
+                .SetValue(_stylus, left);
+            Assert.True(_stylus.PromoteMouseButtonPress(WispStylusTouchDeviceTests.Press(left)));
             Assert.True(Logic.RecordCompletedTouchMousePress(_stylus, WispStylusTouchDeviceTests.Press(left), _source));
         }
 

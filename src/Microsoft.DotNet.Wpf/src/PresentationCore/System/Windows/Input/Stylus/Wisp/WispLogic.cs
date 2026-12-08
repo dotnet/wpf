@@ -1,4 +1,4 @@
-﻿// Licensed to the .NET Foundation under one or more agreements.
+// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using MS.Internal;
@@ -1215,6 +1215,10 @@ namespace System.Windows.Input.StylusWisp
                                 // from raw and run the code to reset (Preview to Main promotion).  As such
                                 // we should reset state here similarly to what we do for TouchDevice.  This
                                 // allows for proper mouse state tracking in the StylusDevice in the future.
+                                // If this device promoted a mouse down before the window got disabled (e.g. the
+                                // down opened a modal dialog), also release the mouse button state; otherwise the
+                                // next device's promoted mouse down is dropped and its first tap raises no Click.
+                                stylusDevice.AbandonPromotedMouseButton();
                                 stylusDevice.ResetStateForStylusUp();
 
                                 WispStylusTouchDevice touchDevice = stylusDevice.TouchDevice;
@@ -1654,6 +1658,12 @@ namespace System.Windows.Input.StylusWisp
                     }
 
                     promotingToOther = touchDevice.PromotingToOther;
+                    // Orphaned contacts cannot promote an up to reset their stylus state.
+                    if (touchDevice.IsOrphaned)
+                    {
+                        shouldPromoteToMouse = false;
+                        stylusDevice.ResetStateForStylusUp();
+                    }
                     if (shouldPromoteToMouse &&
                         (touchDevice.DeferMousePromotion || touchDevice.PromotingToManipulation))
                     {
@@ -1800,6 +1810,11 @@ namespace System.Windows.Input.StylusWisp
 
         private bool ShouldPromoteToMouse(WispStylusDevice stylusDevice)
         {
+            if (stylusDevice.TouchDevice.IsOrphaned)
+            {
+                return false;
+            }
+
             if (CurrentMousePromotionStylusDevice == null ||
                 CurrentMousePromotionStylusDevice == stylusDevice)
             {
@@ -2180,6 +2195,21 @@ namespace System.Windows.Input.StylusWisp
                 {
                     _mouseRightButtonState = MouseButtonState.Pressed;
                 }
+            }
+        }
+
+        /// <summary>
+        /// Releases a mouse button press a stylus device promoted but can no longer promote the up for
+        /// (see <see cref="WispStylusDevice.AbandonPromotedMouseButton"/>).  No mouse up is raised.
+        /// </summary>
+        internal void AbandonPromotedMouseButton(RawMouseActions release)
+        {
+            bool left = release == RawMouseActions.Button1Release;
+            RawMouseActions press = left ? RawMouseActions.Button1Press : RawMouseActions.Button2Press;
+            if ((_mouseButtonsOwnedByMouse & press) == 0 &&
+                GetMouseLeftOrRightButtonState(left) == MouseButtonState.Pressed)
+            {
+                UpdateMouseButtonState(release, null);
             }
         }
 
@@ -3884,6 +3914,13 @@ namespace System.Windows.Input.StylusWisp
                 // Find the pencontexts for this window and update it's disabled window state
                 PenContexts penContexts = GetPenContextsFromHwnd(sourceHit);
                 penContexts?.IsWindowDisabled = disabled;
+
+                if (disabled)
+                {
+                    // Orphan last: abandoning a promoted press changes the mouse button state, so any
+                    // per-source cleanup on disable that depends on the prior state must run before this.
+                    OrphanTouchDevices(sourceHit);
+                }
             }
 
             // See if we need to update the mouse state when going enabled.
@@ -3899,17 +3936,48 @@ namespace System.Windows.Input.StylusWisp
                 {
                     InvalidateMouseButtonOwnership(RawMouseActions.Button1Release | RawMouseActions.Button2Release);
                 }
-                // If we are in air or have not fired down the set mouse in up state.
-                bool released = _currentStylusDevice.InAir || !_currentStylusDevice.GestureWasFired;
-                if ((_mouseButtonsOwnedByMouse & RawMouseActions.Button1Press) == 0)
+                // An orphaned contact has abandoned its press. Re-enabling must not restore it
+                // or overwrite a newer contact's mouse state. Only the stylus-derived state below
+                // is skipped; any other mouse state reconciliation on re-enable must stay outside.
+                if (_currentStylusDevice.ActiveTouchDevice?.IsOrphaned != true)
                 {
-                    _mouseLeftButtonState = !released && _currentStylusDevice.LeftIsActiveMouseButton
-                        ? MouseButtonState.Pressed : MouseButtonState.Released;
+                    // If we are in air or have not fired down the set mouse in up state.
+                    bool released = _currentStylusDevice.InAir || !_currentStylusDevice.GestureWasFired;
+                    if ((_mouseButtonsOwnedByMouse & RawMouseActions.Button1Press) == 0)
+                    {
+                        _mouseLeftButtonState = !released && _currentStylusDevice.LeftIsActiveMouseButton
+                            ? MouseButtonState.Pressed : MouseButtonState.Released;
+                    }
+                    if ((_mouseButtonsOwnedByMouse & RawMouseActions.Button2Press) == 0)
+                    {
+                        _mouseRightButtonState = !released && !_currentStylusDevice.LeftIsActiveMouseButton
+                            ? MouseButtonState.Pressed : MouseButtonState.Released;
+                    }
                 }
-                if ((_mouseButtonsOwnedByMouse & RawMouseActions.Button2Press) == 0)
+            }
+        }
+
+        /// <summary>
+        /// Touch devices active in a window that is being disabled (e.g. by Window.ShowDialog called while
+        /// processing their input) cannot deliver further input until their up arrives.  Orphan them so
+        /// they do not prevent touches in other (e.g. dialog) windows from becoming primary.
+        /// </summary>
+        /// <remarks>
+        /// Only contacts on the source that received WM_ENABLE are orphaned.  Child HwndSources (e.g. hosted
+        /// via HwndHost) are not sent WM_ENABLE when their top-level window is disabled, and sources removed
+        /// through UnRegisterHwndForInput are not handled here either; contacts on those stay active until their up.
+        /// </remarks>
+        private void OrphanTouchDevices(PresentationSource source)
+        {
+            foreach (TabletDevice tabletDevice in TabletDevices)
+            {
+                foreach (StylusDevice stylusDevice in tabletDevice.StylusDevices)
                 {
-                    _mouseRightButtonState = !released && !_currentStylusDevice.LeftIsActiveMouseButton
-                        ? MouseButtonState.Pressed : MouseButtonState.Released;
+                    WispStylusTouchDevice touchDevice = stylusDevice.As<WispStylusDevice>()?.ActiveTouchDevice;
+                    if (touchDevice != null && touchDevice.ActiveSource == source)
+                    {
+                        touchDevice.OnOrphaned();
+                    }
                 }
             }
         }

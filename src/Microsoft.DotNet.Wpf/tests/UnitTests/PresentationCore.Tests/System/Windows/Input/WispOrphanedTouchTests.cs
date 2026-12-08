@@ -134,6 +134,42 @@ public sealed class WispOrphanedTouchTests
         Assert.Equal(MouseButtonState.Released, state.Logic.GetMouseLeftOrRightButtonState(true));
     }
 
+    [WpfFact]
+    public void OrphanedContact_ManipulationCancelledAtUpAfterReenable_DoesNotReplayStoredInput()
+    {
+        using MouseStateScope state = new();
+        using TestStylusDevice contact = new(-1);
+        WispStylusTouchDevice touch = contact.TouchDevice;
+        touch.BeginContact();
+        state.Activate(contact);
+        state.Press(contact, left: true);
+        touch.OnOrphaned();
+        state.Reenable(contact);
+        // The contact keeps queueing behind its manipulation after the owner is re-enabled.
+        typeof(TouchDevice).GetProperty("PromotingToManipulation", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(touch, true);
+        touch.StoredStagingAreaItems.AddItem(Item(contact, Stylus.StylusDownEvent));
+        // Replaying the stored down would block move promotion again.
+        MouseStateScope.Set(contact, "_fBlockMouseMoveChanges", false);
+        object revision = state.Revision(left: true);
+        EventHandler cancel = (_, _) => ((IManipulator)touch).ManipulationEnded(cancel: true);
+        touch.Deactivated += cancel;
+        try
+        {
+            typeof(WispLogic).GetMethod("PromoteMainUpToTouch", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(state.Logic, [contact, Item(contact, Stylus.StylusUpEvent), true]);
+
+            Assert.False(touch.IsActive);
+            Assert.False(MouseStateScope.Get<bool>(contact, "_fBlockMouseMoveChanges"));
+            Assert.Equal(revision, state.Revision(left: true));
+            Assert.Equal(MouseButtonState.Released, state.Logic.GetMouseLeftOrRightButtonState(true));
+        }
+        finally
+        {
+            touch.Deactivated -= cancel;
+        }
+    }
+
     [WpfTheory]
     [InlineData(true, false)]
     [InlineData(false, false)]
@@ -296,6 +332,13 @@ public sealed class WispOrphanedTouchTests
     private static RawMouseActions Release(bool left) =>
         left ? RawMouseActions.Button1Release : RawMouseActions.Button2Release;
 
+    private static StagingAreaInputItem Item(TestStylusDevice stylus, RoutedEvent routedEvent)
+    {
+        StagingAreaInputItem item = new(false);
+        item.Reset(new StylusEventArgs(stylus.StylusDevice, 0) { RoutedEvent = routedEvent }, null);
+        return item;
+    }
+
     // These contacts exercise bookkeeping only and have no tablet capable of native input.
     private sealed class TestStylusDevice(int id) : WispStylusDevice(null, "Orphaned contact", id, false, null)
     {
@@ -344,6 +387,10 @@ public sealed class WispOrphanedTouchTests
             (T)typeof(WispStylusDevice).GetField(field, PrivateInstance)!.GetValue(stylus)!;
 
         internal void Activate(TestStylusDevice stylus) => stylus.TouchDevice.OnActivate();
+
+        internal object Revision(bool left) =>
+            typeof(WispLogic).GetField(left ? "_mouseLeftButtonRevision" : "_mouseRightButtonRevision", PrivateInstance)!
+                .GetValue(Logic)!;
 
         internal void Press(TestStylusDevice stylus, bool left)
         {

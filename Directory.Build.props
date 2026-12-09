@@ -6,7 +6,6 @@
     <WindowsDesktopARM64Support>true</WindowsDesktopARM64Support>
     <TargetFramework>net12.0</TargetFramework>
     <TargetFrameworkVersion>12.0</TargetFrameworkVersion>
-    <BuildWithNetFrameworkHostedCompiler>true</BuildWithNetFrameworkHostedCompiler>
     <PublishWindowsPdb>false</PublishWindowsPdb>
     <TestRunnerName>XUnitV3</TestRunnerName>
   </PropertyGroup>

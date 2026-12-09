@@ -59,7 +59,7 @@ In practice, this is not needed. *Shipping* assemblies are already enumerated in
 - If `@(PackagingAssemblyContent)` is populated, then only those files from `$(OutDir)` would be copied and packaged further - and none others would be included.
 - At the end of this target, all files that need to be packed would have been laid out in the right folder hierarchy, and ready to be packed. 
 
-##### Populate the `@(Content)` itemgroup with custom lsit of package-assets (*`CreateContentFolder`* target)
+##### Populate the `@(Content)` itemgroup with custom list of package-assets (*`CreateContentFolder`* target)
 
 - *`CreateContentFolder`* is defined in `$(WpfArcadeSdkToolsDir)Packaging.targets`
 - It runs just before *`GenerateNuspec`* target, and populates `@(Content)` with files that were copied during *`PreparePackageAssets`*

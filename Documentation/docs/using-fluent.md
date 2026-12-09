@@ -35,7 +35,7 @@ Fluent theme can be enabled for the whole application by including the Fluent th
 </Application>
 ```
 
-Similary Fluent theme can be enabled for a particular WPF window by including the ResourceDictionary in Window's XAML file as follows:
+Similarly Fluent theme can be enabled for a particular WPF window by including the ResourceDictionary in Window's XAML file as follows:
 ```xml
 <Window
     x:Class="YourSampleApplication.MainWindow"
@@ -82,7 +82,7 @@ For setting ThemeMode on Application, you can do the following in App.xaml:
 </Application>
 ```
 
-Similary, we can set the ThemeMode on any Window as follows:
+Similarly, we can set the ThemeMode on any Window as follows:
 ```xml
 <Window
     x:Class="YourSampleApplication.MainWindow"
@@ -197,7 +197,7 @@ Unlike WinUI, WPF does not have `Acrylic` and `Mica` material, controllers or br
 
 We haven't provided any API yet, for switching between the system defined backdrop types ( see [DWM_SYSTEMBACKDROP_TYPE](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwm_systembackdrop_type) ), as we were not sure of the path we are going to take for this feature.
 
-Rather, when Fluent theme is enabled we set Mica ( DWMSBT_MAINWINDOW ) backdrop on the Window. However, since we need to modify `PresentationSource.CompositionTarget.Background` and call the `DwmExtendFrameIntoClientArea` method, we have provided an  app-context switch to disable the applicaiton of backdrop on windows : `Switch.System.Windows.Appearance.DisableFluentThemeWindowBackdrop`.
+Rather, when Fluent theme is enabled we set Mica ( DWMSBT_MAINWINDOW ) backdrop on the Window. However, since we need to modify `PresentationSource.CompositionTarget.Background` and call the `DwmExtendFrameIntoClientArea` method, we have provided an  app-context switch to disable the application of backdrop on windows : `Switch.System.Windows.Appearance.DisableFluentThemeWindowBackdrop`.
 
 Developers can disable backdrop in their applications by including the switch as following in their project files : 
 ```xml

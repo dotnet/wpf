@@ -1439,11 +1439,8 @@
     <Setter Property="OverridesDefaultStyle" Value="True" />
     <Setter Property="Template">
       <Setter.Value>
-        <ControlTemplate TargetType="{x:Type DataGridColumnHeadersPresenter}">
-          <Grid>
-            <DataGridColumnHeader x:Name="PART_FillerColumnHeader" IsHitTestVisible="False" SeparatorVisibility="Collapsed" />
-            <ItemsPresenter />
-          </Grid>
+        <ControlTemplate TargetType="{x:Type DataGridCellsPresenter}">
+          <ItemsPresenter />
         </ControlTemplate>
       </Setter.Value>
     </Setter>
@@ -1672,6 +1669,7 @@
   <Style x:Key="{x:Static DataGridColumnHeader.ColumnHeaderDropSeparatorStyleKey}" TargetType="{x:Type Separator}" BasedOn="{StaticResource DefaultDataGridHeaderDropSeparatorStyle}" />
   <Style x:Key="{x:Static DataGridColumnHeader.ColumnFloatingHeaderStyleKey}" TargetType="{x:Type Control}" BasedOn="{StaticResource DefaultDataGridColumnFloatingHeaderStyle}" />
   <!-- DataGrid Style -->
+  <Style BasedOn="{StaticResource DefaultDataGridCellsPresenterStyle}" TargetType="{x:Type DataGridCellsPresenter}" />
   <Style BasedOn="{StaticResource DefaultDataGridStyle}" TargetType="{x:Type DataGrid}" />
   <!-- .NET 9 Keys -->
   <Thickness x:Key="DatePickerBorderThemeThickness">1,1,1,0</Thickness>

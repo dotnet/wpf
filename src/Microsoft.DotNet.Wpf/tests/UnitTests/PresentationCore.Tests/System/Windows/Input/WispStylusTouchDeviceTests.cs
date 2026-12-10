@@ -4,6 +4,7 @@
 using System.Linq;
 using System.Reflection;
 using System.Windows.Input.StylusWisp;
+using System.Windows.Interop;
 using System.Windows.Media;
 
 namespace System.Windows.Input;
@@ -606,6 +607,56 @@ public sealed class WispStylusTouchDeviceTests
     }
 
     [WpfTheory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void CompletedReplay_HandledTerminalUp_ReleasesOwnedPress(bool preview, bool left)
+    {
+        using ReplayStylusDevice stylus = new();
+        using CompletedReplayScope replay = new(stylus);
+        using HwndSource source = new(0, 0, 0, 0, 0, "Replay mouse source", IntPtr.Zero);
+        UIElement captured = new();
+        source.RootVisual = captured;
+        FieldInfo mouseCapture = typeof(MouseDevice).GetField("_mouseCapture",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        MouseDevice mouse = InputManager.Current.PrimaryMouseDevice;
+        object? previousCapture = mouseCapture.GetValue(mouse);
+        RawMouseActions promoted = RawMouseActions.None;
+        PreProcessInputEventHandler intercept = (_, e) =>
+        {
+            if (e.StagingItem.Input is InputReportEventArgs { Report: RawMouseInputReport report } &&
+                e.StagingItem.Input.Device == stylus.StylusDevice)
+            {
+                promoted |= report.Actions;
+                e.Cancel();
+            }
+        };
+        replay.Press(left);
+        StylusEventArgs input = new(stylus.StylusDevice, 0)
+        {
+            RoutedEvent = preview ? Stylus.PreviewStylusUpEvent : Stylus.StylusUpEvent,
+            Handled = true
+        };
+        StagingAreaInputItem terminalUp = new(false);
+        terminalUp.Reset(input, null);
+        mouseCapture.SetValue(mouse, captured);
+        InputManager.Current.PreProcessInput += intercept;
+        try
+        {
+            replay.Replay(terminalUp);
+        }
+        finally
+        {
+            InputManager.Current.PreProcessInput -= intercept;
+            mouseCapture.SetValue(mouse, previousCapture);
+        }
+
+        Assert.True((promoted & (left ? RawMouseActions.Button1Release : RawMouseActions.Button2Release)) != 0);
+        Assert.Equal(MouseButtonState.Released, replay.Logic.GetMouseLeftOrRightButtonState(left));
+    }
+
+    [WpfTheory]
     [InlineData(true)]
     [InlineData(false)]
     public void CompletedReplay_SourceCancellation_UsesActualSourceIdentity(bool left)
@@ -990,6 +1041,14 @@ public sealed class WispStylusTouchDeviceTests
             {
                 s_inputEnabled.SetValue(Logic, enabled);
             }
+        }
+
+        // Runs the real replay with no stored items; it reinstalls the receipt over the previous one.
+        internal void Replay(StagingAreaInputItem terminalUp)
+        {
+            s_activePromotion.SetValue(Logic, _previous);
+            typeof(WispLogic).GetMethod("ReplayCompletedTouch", PrivateInstance)!.Invoke(Logic,
+                new object[] { _promotion, Array.Empty<StagingAreaInputItem>(), terminalUp });
         }
 
         internal void EndReplay()

@@ -1797,8 +1797,9 @@ namespace System.Windows.Input.StylusWisp
                 if (IsCompletedTouchPromotionValid(promotion) &&
                     (OwnsCompletedTouchMousePress(promotion) || promotion.LeavingDragDrop))
                 {
-                    // The terminal up must release an owned press even when TouchUp was handled.
-                    PromoteMainToMouse(terminalUp, promotion);
+                    // The terminal up must release an owned press even when TouchUp, StylusUp
+                    // or PreviewStylusUp was handled; otherwise the replayed press is never released.
+                    PromoteMainToMouse(terminalUp, promotion, terminalUp: true);
                 }
             }
             finally
@@ -1838,13 +1839,13 @@ namespace System.Windows.Input.StylusWisp
         /////////////////////////////////////////////////////////////////////
 
         private void PromoteMainToMouse(StagingAreaInputItem stagingItem,
-            CompletedTouchMousePromotion promotion = null, bool? downHandled = null)
+            CompletedTouchMousePromotion promotion = null, bool? downHandled = null, bool terminalUp = false)
         {
             if (promotion != null && !IsCompletedTouchPromotionValid(promotion))
             {
                 return;
             }
-            if (!stagingItem.Input.Handled)
+            if (!stagingItem.Input.Handled || terminalUp)
             {
                 StylusEventArgs stylusArgs = stagingItem.Input as StylusEventArgs;
                 if (stylusArgs != null)
@@ -1865,7 +1866,9 @@ namespace System.Windows.Input.StylusWisp
                             return;
                         }
 
-                        RawMouseActions actions = stylusDevice.GetMouseActionsFromStylusEventAndPlaybackCachedDown(stagingItem.Input.RoutedEvent, stylusArgs);
+                        // A handled PreviewStylusUp never reaches StylusUp but still ends the replayed press.
+                        RawMouseActions actions = stylusDevice.GetMouseActionsFromStylusEventAndPlaybackCachedDown(
+                            terminalUp ? Stylus.StylusUpEvent : stagingItem.Input.RoutedEvent, stylusArgs);
 
                         if (promotion != null && !IsCompletedTouchPromotionValid(promotion))
                         {

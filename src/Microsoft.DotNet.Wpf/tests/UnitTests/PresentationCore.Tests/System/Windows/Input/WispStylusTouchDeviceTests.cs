@@ -482,7 +482,7 @@ public sealed class WispStylusTouchDeviceTests
         using ReplayStylusDevice innerDevice = new(-2);
         using CompletedReplayScope outer = new(outerDevice);
         outer.Press(left: true);
-        using CompletedReplayScope inner = new(innerDevice);
+        using CompletedReplayScope inner = new(innerDevice, outer.Source);
         inner.Press(left: false);
         using SystemStateMouseDevice mouse = new(MouseButtonState.Pressed, MouseButtonState.Released);
 
@@ -683,6 +683,34 @@ public sealed class WispStylusTouchDeviceTests
 
         Assert.True((promoted & (left ? RawMouseActions.Button1Release : RawMouseActions.Button2Release)) != 0);
         Assert.Equal(MouseButtonState.Released, replay.Logic.GetMouseLeftOrRightButtonState(left));
+    }
+
+    [WpfTheory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void CompletedReplay_OtherWindowEnabled_PreservesPress(bool left, bool physicalTakeover)
+    {
+        using ReplayStylusDevice stylus = new();
+        using CompletedReplayScope replay = new(stylus);
+        using HwndSource other = new(0, 0, 0, 0, 0, "Other window", IntPtr.Zero);
+        using SystemStateMouseDevice mouse = new(
+            physicalTakeover && !left ? MouseButtonState.Pressed : MouseButtonState.Released,
+            physicalTakeover && left ? MouseButtonState.Pressed : MouseButtonState.Released);
+        replay.Press(left);
+        if (physicalTakeover)
+        {
+            // A physical press on the other button routes re-enable through the system resync.
+            replay.ProcessMouseReport(Press(!left));
+        }
+
+        replay.Resynchronize(sourceEnabled: true, other);
+
+        Assert.True(replay.Logic.CanPromoteCompletedTouch(stylus));
+        Assert.Equal(MouseButtonState.Pressed, replay.Logic.GetMouseLeftOrRightButtonState(left));
+        replay.Resynchronize(sourceEnabled: true);
+        Assert.False(replay.Logic.CanPromoteCompletedTouch(stylus));
     }
 
     [WpfTheory]
@@ -985,11 +1013,14 @@ public sealed class WispStylusTouchDeviceTests
         private readonly object? _previous;
         private readonly MouseButtonState _leftBefore;
         private readonly MouseButtonState _rightBefore;
-        private readonly TestPresentationSource _source = new();
+        private readonly HwndSource _source;
+        private readonly bool _ownsSource;
 
-        internal CompletedReplayScope(ReplayStylusDevice stylus)
+        internal CompletedReplayScope(ReplayStylusDevice stylus, HwndSource? source = null)
         {
             _stylus = stylus;
+            _ownsSource = source is null;
+            _source = source ?? new(0, 0, 0, 0, 0, "Replay source", IntPtr.Zero);
             Logic = StylusLogic.GetCurrentStylusLogicAs<WispLogic>();
             stylus.TouchDevice.BeginContact();
             _previous = s_activePromotion.GetValue(Logic);
@@ -1003,7 +1034,7 @@ public sealed class WispStylusTouchDeviceTests
         }
 
         internal WispLogic Logic { get; }
-        internal PresentationSource Source => _source;
+        internal HwndSource Source => _source;
 
         internal void TrackSource() =>
             s_promotionType.GetProperty("MouseInputSource", PrivateInstance)!.SetValue(_promotion, _source);
@@ -1026,18 +1057,18 @@ public sealed class WispStylusTouchDeviceTests
             Assert.True(Logic.RecordCompletedTouchMousePress(_stylus, WispStylusTouchDeviceTests.Press(left), _source));
         }
 
-        internal void Resynchronize(bool sourceEnabled)
+        internal void Resynchronize(bool sourceEnabled, HwndSource? enabledSource = null)
         {
             if (!sourceEnabled)
             {
-                s_updateMouseState.Invoke(Logic, null);
+                s_updateMouseState.Invoke(Logic, new object[] { RawMouseActions.None });
                 return;
             }
             object? previous = s_currentStylus.GetValue(Logic);
             try
             {
                 s_currentStylus.SetValue(Logic, _stylus);
-                Logic.OnWindowEnableChanged(new IntPtr(-1), disabled: false);
+                Logic.OnWindowEnableChanged((enabledSource ?? _source).Handle, disabled: false);
             }
             finally
             {
@@ -1095,6 +1126,10 @@ public sealed class WispStylusTouchDeviceTests
                     ? RawMouseActions.Button1Press : RawMouseActions.Button1Release, _stylus);
                 Logic.UpdateMouseButtonState(_rightBefore == MouseButtonState.Pressed
                     ? RawMouseActions.Button2Press : RawMouseActions.Button2Release, _stylus);
+            }
+            if (_ownsSource)
+            {
+                _source.Dispose();
             }
         }
     }

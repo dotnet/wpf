@@ -2216,25 +2216,41 @@ namespace System.Windows.Input.StylusWisp
             }
         }
 
-        private void UpdateMouseState()
+        private void UpdateMouseState(RawMouseActions preservedPresses = RawMouseActions.None)
         {
-            _mouseButtonsOwnedByMouse |= RetireCompletedTouchMousePresses(
-                RawMouseActions.Button1Release | RawMouseActions.Button2Release);
-            InvalidateMouseButtonOwnership(RawMouseActions.Button1Release | RawMouseActions.Button2Release);
-            MouseDevice mouseDevice = _inputManager.PrimaryMouseDevice;
-            _mouseLeftButtonState = mouseDevice.GetButtonStateFromSystem(MouseButton.Left);
-            _mouseRightButtonState = mouseDevice.GetButtonStateFromSystem(MouseButton.Right);
-            if (_mouseLeftButtonState == MouseButtonState.Released)
+            // Buttons in preservedPresses belong to a completed-touch replay on another source; leave them alone.
+            RawMouseActions releases = RawMouseActions.None;
+            if ((preservedPresses & RawMouseActions.Button1Press) == 0)
             {
-                _mouseButtonsOwnedByMouse &= ~RawMouseActions.Button1Press;
+                releases |= RawMouseActions.Button1Release;
             }
-            if (_mouseRightButtonState == MouseButtonState.Released)
+            if ((preservedPresses & RawMouseActions.Button2Press) == 0)
             {
-                _mouseButtonsOwnedByMouse &= ~RawMouseActions.Button2Press;
+                releases |= RawMouseActions.Button2Release;
+            }
+            _mouseButtonsOwnedByMouse |= RetireCompletedTouchMousePresses(releases);
+            InvalidateMouseButtonOwnership(releases);
+            MouseDevice mouseDevice = _inputManager.PrimaryMouseDevice;
+            if ((releases & RawMouseActions.Button1Release) != 0)
+            {
+                _mouseLeftButtonState = mouseDevice.GetButtonStateFromSystem(MouseButton.Left);
+                if (_mouseLeftButtonState == MouseButtonState.Released)
+                {
+                    _mouseButtonsOwnedByMouse &= ~RawMouseActions.Button1Press;
+                }
+            }
+            if ((releases & RawMouseActions.Button2Release) != 0)
+            {
+                _mouseRightButtonState = mouseDevice.GetButtonStateFromSystem(MouseButton.Right);
+                if (_mouseRightButtonState == MouseButtonState.Released)
+                {
+                    _mouseButtonsOwnedByMouse &= ~RawMouseActions.Button2Press;
+                }
             }
         }
 
-        private RawMouseActions RetireCompletedTouchMousePresses(RawMouseActions actions)
+        private RawMouseActions RetireCompletedTouchMousePresses(RawMouseActions actions,
+            PresentationSource source = null)
         {
             RawMouseActions retired = RawMouseActions.None;
             for (CompletedTouchMousePromotion promotion = _completedTouchMousePromotion;
@@ -2242,7 +2258,8 @@ namespace System.Windows.Input.StylusWisp
             {
                 RawMouseActions press = promotion.LeftButton ? RawMouseActions.Button1Press : RawMouseActions.Button2Press;
                 RawMouseActions release = promotion.LeftButton ? RawMouseActions.Button1Release : RawMouseActions.Button2Release;
-                if ((actions & (press | release)) != 0 && OwnsCompletedTouchMousePress(promotion))
+                if ((actions & (press | release)) != 0 && OwnsCompletedTouchMousePress(promotion) &&
+                    (source == null || promotion.MouseInputSource == source))
                 {
                     // Retire device state while the receipt still proves ownership of this press.
                     RetireCompletedTouchMousePress(promotion);
@@ -2250,6 +2267,20 @@ namespace System.Windows.Input.StylusWisp
                 }
             }
             return retired;
+        }
+
+        private RawMouseActions GetOwnedCompletedTouchMousePresses()
+        {
+            RawMouseActions owned = RawMouseActions.None;
+            for (CompletedTouchMousePromotion promotion = _completedTouchMousePromotion;
+                promotion != null; promotion = promotion.Previous)
+            {
+                if (OwnsCompletedTouchMousePress(promotion))
+                {
+                    owned |= promotion.LeftButton ? RawMouseActions.Button1Press : RawMouseActions.Button2Press;
+                }
+            }
+            return owned;
         }
 
         private void InvalidateMouseButtonOwnership(RawMouseActions actions)
@@ -3938,15 +3969,23 @@ namespace System.Windows.Input.StylusWisp
             // See if we need to update the mouse state when going enabled.
             if (!disabled && _currentStylusDevice != null)
             {
-                _mouseButtonsOwnedByMouse |= RetireCompletedTouchMousePresses(
-                    RawMouseActions.Button1Release | RawMouseActions.Button2Release);
+                // Only retire replays whose press went to the re-enabled window. Presses still owned by
+                // replays on other sources must survive the resync below, so they still get their MouseUp.
+                if (sourceHit != null)
+                {
+                    _mouseButtonsOwnedByMouse |= RetireCompletedTouchMousePresses(
+                        RawMouseActions.Button1Release | RawMouseActions.Button2Release, sourceHit);
+                }
+                RawMouseActions replayPresses = GetOwnedCompletedTouchMousePresses();
                 if (_mouseButtonsOwnedByMouse != RawMouseActions.None)
                 {
-                    UpdateMouseState();
+                    UpdateMouseState(replayPresses);
                 }
                 else
                 {
-                    InvalidateMouseButtonOwnership(RawMouseActions.Button1Release | RawMouseActions.Button2Release);
+                    InvalidateMouseButtonOwnership(
+                        ((replayPresses & RawMouseActions.Button1Press) == 0 ? RawMouseActions.Button1Release : RawMouseActions.None) |
+                        ((replayPresses & RawMouseActions.Button2Press) == 0 ? RawMouseActions.Button2Release : RawMouseActions.None));
                 }
                 // An orphaned contact has abandoned its press. Re-enabling must not restore it
                 // or overwrite a newer contact's mouse state. Only the stylus-derived state below
@@ -3955,12 +3994,12 @@ namespace System.Windows.Input.StylusWisp
                 {
                     // If we are in air or have not fired down the set mouse in up state.
                     bool released = _currentStylusDevice.InAir || !_currentStylusDevice.GestureWasFired;
-                    if ((_mouseButtonsOwnedByMouse & RawMouseActions.Button1Press) == 0)
+                    if (((_mouseButtonsOwnedByMouse | replayPresses) & RawMouseActions.Button1Press) == 0)
                     {
                         _mouseLeftButtonState = !released && _currentStylusDevice.LeftIsActiveMouseButton
                             ? MouseButtonState.Pressed : MouseButtonState.Released;
                     }
-                    if ((_mouseButtonsOwnedByMouse & RawMouseActions.Button2Press) == 0)
+                    if (((_mouseButtonsOwnedByMouse | replayPresses) & RawMouseActions.Button2Press) == 0)
                     {
                         _mouseRightButtonState = !released && !_currentStylusDevice.LeftIsActiveMouseButton
                             ? MouseButtonState.Pressed : MouseButtonState.Released;

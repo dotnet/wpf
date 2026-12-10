@@ -2356,6 +2356,12 @@ namespace System.Windows.Input.StylusWisp
                 }
                 promotion.StylusDevice.ResetStateForStylusUp();
             }
+            else if (promotion.Generation == promotion.TouchDevice.ContactGeneration)
+            {
+                // The completed contact lost its press to another device (handoff); still clear its
+                // stylus state so a stale promoted press can't carry into, or release from, its next contact.
+                promotion.StylusDevice.ResetStateForStylusUp();
+            }
             promotion.MousePressPending = false;
             promotion.Cancelled = true;
             promotion.MouseInputSource = null;

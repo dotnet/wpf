@@ -258,6 +258,35 @@ public sealed class WispStylusTouchDeviceTests
     }
 
     [WpfTheory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void CompletedReplay_PressHandedOff_StillResetsStylusState(bool duplicatePress, bool left)
+    {
+        using ReplayStylusDevice stylus = new();
+        using TestStylusDevice other = new(-2);
+        using CompletedReplayScope replay = new(stylus);
+        FieldInfo seenDoubleTap = typeof(WispStylusDevice).GetField("_seenDoubleTapGesture",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        FieldInfo blockMoves = typeof(WispStylusDevice).GetField("_fBlockMouseMoveChanges",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        replay.Press(left);
+        seenDoubleTap.SetValue(stylus, true);
+        blockMoves.SetValue(stylus, true);
+        // Either a no-op duplicate press or a real release by another device drops the replay's ownership.
+        replay.Logic.UpdateMouseButtonState(duplicatePress ? Press(left)
+            : left ? RawMouseActions.Button1Release : RawMouseActions.Button2Release, other);
+        Assert.False(replay.Logic.CanPromoteCompletedTouch(stylus));
+
+        replay.Logic.CancelCompletedTouchPromotion(stylus);
+
+        Assert.False(stylus.SentMouseDown);
+        Assert.False((bool)seenDoubleTap.GetValue(stylus)!);
+        Assert.False((bool)blockMoves.GetValue(stylus)!);
+    }
+
+    [WpfTheory]
     [InlineData(true, false, false)]
     [InlineData(false, false, false)]
     [InlineData(true, true, false)]

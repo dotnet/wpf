@@ -124,7 +124,7 @@ public sealed class WispOrphanedTouchTests
         item.Reset(up, null);
 
         typeof(WispLogic).GetMethod("PromoteMainUpToTouch", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(state.Logic, [contact, item]);
+            .Invoke(state.Logic, [contact, item, true]);
 
         Assert.False(contact.TouchDevice.IsActive);
         Assert.False(MouseStateScope.Get<bool>(contact, "_seenDoubleTapGesture"));
@@ -132,6 +132,42 @@ public sealed class WispOrphanedTouchTests
         Assert.Equal(RawMouseActions.AbsoluteMove,
             contact.GetMouseActionsFromStylusEventAndPlaybackCachedDown(Stylus.StylusMoveEvent, up));
         Assert.Equal(MouseButtonState.Released, state.Logic.GetMouseLeftOrRightButtonState(true));
+    }
+
+    [WpfFact]
+    public void OrphanedContact_ManipulationCancelledAtUpAfterReenable_DoesNotReplayStoredInput()
+    {
+        using MouseStateScope state = new();
+        using TestStylusDevice contact = new(-1);
+        WispStylusTouchDevice touch = contact.TouchDevice;
+        touch.BeginContact();
+        state.Activate(contact);
+        state.Press(contact, left: true);
+        touch.OnOrphaned();
+        state.Reenable(contact);
+        // The contact keeps queueing behind its manipulation after the owner is re-enabled.
+        typeof(TouchDevice).GetProperty("PromotingToManipulation", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(touch, true);
+        touch.StoredStagingAreaItems.AddItem(Item(contact, Stylus.StylusDownEvent));
+        // Replaying the stored down would block move promotion again.
+        MouseStateScope.Set(contact, "_fBlockMouseMoveChanges", false);
+        object revision = state.Revision(left: true);
+        EventHandler cancel = (_, _) => ((IManipulator)touch).ManipulationEnded(cancel: true);
+        touch.Deactivated += cancel;
+        try
+        {
+            typeof(WispLogic).GetMethod("PromoteMainUpToTouch", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(state.Logic, [contact, Item(contact, Stylus.StylusUpEvent), true]);
+
+            Assert.False(touch.IsActive);
+            Assert.False(MouseStateScope.Get<bool>(contact, "_fBlockMouseMoveChanges"));
+            Assert.Equal(revision, state.Revision(left: true));
+            Assert.Equal(MouseButtonState.Released, state.Logic.GetMouseLeftOrRightButtonState(true));
+        }
+        finally
+        {
+            touch.Deactivated -= cancel;
+        }
     }
 
     [WpfTheory]
@@ -145,7 +181,7 @@ public sealed class WispOrphanedTouchTests
         using TestStylusDevice contact = new(-1);
         state.Activate(contact);
         // The button is already pressed, e.g. by the physical mouse.
-        Assert.True(state.Logic.UpdateMouseButtonState(Press(left)));
+        Assert.True(state.Logic.UpdateMouseButtonState(Press(left), null));
         MouseStateScope.Set(contact, "_fInAir", false);
         MouseStateScope.Set(contact, "_fLeftButtonDownTrigger", left);
         Assert.False(contact.PromoteMouseButtonPress(Press(left)));
@@ -296,10 +332,19 @@ public sealed class WispOrphanedTouchTests
     private static RawMouseActions Release(bool left) =>
         left ? RawMouseActions.Button1Release : RawMouseActions.Button2Release;
 
+    private static StagingAreaInputItem Item(TestStylusDevice stylus, RoutedEvent routedEvent)
+    {
+        StagingAreaInputItem item = new(false);
+        item.Reset(new StylusEventArgs(stylus.StylusDevice, 0) { RoutedEvent = routedEvent }, null);
+        return item;
+    }
+
     // These contacts exercise bookkeeping only and have no tablet capable of native input.
     private sealed class TestStylusDevice(int id) : WispStylusDevice(null, "Orphaned contact", id, false, null)
     {
+        private bool _lifetimeEnded;
         internal override TabletDevice TabletDevice => null!;
+        internal override bool IsValid => !_lifetimeEnded;
 
         protected override void Dispose(bool disposing)
         {
@@ -308,6 +353,7 @@ public sealed class WispOrphanedTouchTests
                 TouchDevice.OnDeactivate();
             }
             base.Dispose(disposing);
+            _lifetimeEnded = true;
         }
     }
 
@@ -328,8 +374,8 @@ public sealed class WispOrphanedTouchTests
             _previousPromotionOwner = Logic.CurrentMousePromotionStylusDevice;
             _leftBefore = Logic.GetMouseLeftOrRightButtonState(true);
             _rightBefore = Logic.GetMouseLeftOrRightButtonState(false);
-            Logic.UpdateMouseButtonState(RawMouseActions.Button1Release);
-            Logic.UpdateMouseButtonState(RawMouseActions.Button2Release);
+            Logic.UpdateMouseButtonState(RawMouseActions.Button1Release, null);
+            Logic.UpdateMouseButtonState(RawMouseActions.Button2Release, null);
         }
 
         internal WispLogic Logic { get; }
@@ -341,6 +387,10 @@ public sealed class WispOrphanedTouchTests
             (T)typeof(WispStylusDevice).GetField(field, PrivateInstance)!.GetValue(stylus)!;
 
         internal void Activate(TestStylusDevice stylus) => stylus.TouchDevice.OnActivate();
+
+        internal object Revision(bool left) =>
+            typeof(WispLogic).GetField(left ? "_mouseLeftButtonRevision" : "_mouseRightButtonRevision", PrivateInstance)!
+                .GetValue(Logic)!;
 
         internal void Press(TestStylusDevice stylus, bool left)
         {
@@ -366,9 +416,9 @@ public sealed class WispOrphanedTouchTests
             s_currentStylus.SetValue(Logic, _previousStylus);
             Logic.CurrentMousePromotionStylusDevice = _previousPromotionOwner;
             Logic.UpdateMouseButtonState(_leftBefore == MouseButtonState.Pressed
-                ? RawMouseActions.Button1Press : RawMouseActions.Button1Release);
+                ? RawMouseActions.Button1Press : RawMouseActions.Button1Release, null);
             Logic.UpdateMouseButtonState(_rightBefore == MouseButtonState.Pressed
-                ? RawMouseActions.Button2Press : RawMouseActions.Button2Release);
+                ? RawMouseActions.Button2Press : RawMouseActions.Button2Release, null);
         }
     }
 }

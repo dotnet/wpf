@@ -183,6 +183,14 @@
                             <Setter TargetName="Border" Property="BorderThickness" Value="1" />
                             <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource {x:Static DataGrid.FocusBorderBrushKey}}" />
                         </Trigger>
+                        <!--  The focus brush is meant for the grid's background. On the selection background it can be invisible.  -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsSelected" Value="True" />
+                                <Condition Property="IsFocused" Value="True" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource DataGridRowSelectedForegroundThemeBrush}" />
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -517,14 +525,8 @@
         <Setter Property="OverridesDefaultStyle" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate TargetType="{x:Type DataGridColumnHeadersPresenter}">
-                    <Grid>
-                        <DataGridColumnHeader
-                            x:Name="PART_FillerColumnHeader"
-                            IsHitTestVisible="False"
-                            SeparatorVisibility="Collapsed" />
-                        <ItemsPresenter />
-                    </Grid>
+                <ControlTemplate TargetType="{x:Type DataGridCellsPresenter}">
+                    <ItemsPresenter />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -842,6 +844,7 @@
         BasedOn="{StaticResource DefaultDataGridColumnFloatingHeaderStyle}" />
 
     <!-- DataGrid Style -->
+    <Style BasedOn="{StaticResource DefaultDataGridCellsPresenterStyle}" TargetType="{x:Type DataGridCellsPresenter}" />
     <Style BasedOn="{StaticResource DefaultDataGridStyle}" TargetType="{x:Type DataGrid}" />
 
 </ResourceDictionary>

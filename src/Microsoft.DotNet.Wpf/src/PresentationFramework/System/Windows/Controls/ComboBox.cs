@@ -216,6 +216,11 @@ namespace System.Windows.Controls
 
             if (newValue)
             {
+                // The press is spent once it has opened the drop-down: a later one opened from code is not a touch one.
+                // A press that did not open the drop-down (a tap in the text of an editable box) stops counting after a while.
+                comboBox.SetDropDownOpenedByTouch(comboBox._pressedByTouch && Environment.TickCount64 - comboBox._pressTick < TouchPromotionTimeoutMs);
+                comboBox._pressedByTouch = false;
+
                 // When the drop down opens, take capture
                 Mouse.Capture(comboBox, CaptureMode.SubTree);
 
@@ -1008,6 +1013,11 @@ namespace System.Windows.Controls
                 VisualStateManager.GoToState(this, VisualStates.StateUneditable, useTransitions);
             }
 
+            // Input Mode States Group
+            VisualStateManager.GoToState(this,
+                _dropDownOpenedByTouch ? VisualStates.StateTouchInputMode : VisualStates.StateInputModeDefault,
+                useTransitions);
+
             base.ChangeVisualState(useTransitions);
         }
 
@@ -1286,6 +1296,62 @@ namespace System.Windows.Controls
             CanSelectMultiple = false;
         }
 
+        // WinUI remembers which input opened the drop-down (ComboBox_Partial.cpp, m_inputDeviceTypeUsedToOpen: Touch when
+        // the pointer that pressed the box was a touch) and lays the drop-down out for touch then. A touch reaches WPF as a
+        // touch first and as a (promoted) mouse press after it, which on some hosts carries no StylusDevice: so the press
+        // that follows a touch on this ComboBox is a touch press, and a mouse press with no touch before it is not.
+        /// <summary>
+        ///     Notes a touch on the ComboBox, so that the press it promotes counts as a touch press.
+        /// </summary>
+        protected override void OnPreviewTouchDown(TouchEventArgs e)
+        {
+            base.OnPreviewTouchDown(e);
+            _touchSincePress = true;
+            _touchTick = Environment.TickCount64;
+        }
+
+        /// <summary>
+        ///     Notes whether this press came from touch, for the layout of a drop-down it opens.
+        /// </summary>
+        protected override void OnPreviewMouseDown(MouseButtonEventArgs e)
+        {
+            // A press inside the open drop-down (an item, or outside it) closes it: it opens nothing. A touch that never became a
+            // press (a pan, a cancelled touch) stops counting after a while.
+            bool promotedTouch = _touchSincePress && Environment.TickCount64 - _touchTick < TouchPromotionTimeoutMs;
+            _pressedByTouch = !IsDropDownOpen && (promotedTouch || e.StylusDevice != null);
+            _pressTick = Environment.TickCount64;
+            _touchSincePress = false;
+            base.OnPreviewMouseDown(e);
+        }
+
+        // Whether the open drop-down was opened by touch: WinUI then puts its items in TouchInputMode
+        // (ComboBoxItemThemeTouchPadding) and gives the list ComboBoxPopupThemeTouchMinWidth ("Query ComboBox Popup
+        // MinWidth, given the input mode", ComboBox::UpdateTemplateSettings). The Fluent templates have the same states.
+        internal bool IsDropDownOpenedByTouch => _dropDownOpenedByTouch;
+
+        private void SetDropDownOpenedByTouch(bool openedByTouch)
+        {
+            if (_dropDownOpenedByTouch == openedByTouch)
+            {
+                return;
+            }
+
+            _dropDownOpenedByTouch = openedByTouch;
+
+            // The items already made keep their template between openings: move them to the new input mode. Only the realized
+            // containers are children of the items host, so a large virtualized list is not scanned item by item.
+            if (ItemsHost != null)
+            {
+                foreach (UIElement child in ItemsHost.Children)
+                {
+                    if (child is ComboBoxItem item)
+                    {
+                        item.UpdateVisualState(false);
+                    }
+                }
+            }
+        }
+
         /// <summary>
         ///     An event reporting a key was pressed
         /// </summary>
@@ -1308,6 +1374,10 @@ namespace System.Windows.Controls
 
         private void KeyDownHandler(KeyEventArgs e)
         {
+            // A drop-down opened from the keyboard is not a touch one.
+            _pressedByTouch = false;
+            _touchSincePress = false;
+
             bool handled = false;
             Key key = e.Key;
 
@@ -1995,6 +2065,12 @@ namespace System.Windows.Controls
 
         private TextBox _editableTextBoxSite;
         private Popup _dropDownPopup;
+        private const long TouchPromotionTimeoutMs = 2000;
+        private long _touchTick;
+        private long _pressTick;
+        private bool _touchSincePress;
+        private bool _pressedByTouch;
+        private bool _dropDownOpenedByTouch;
         private int _textBoxSelectionStart; // the location of selection before call to TextUpdated.
         private BitVector32 _cacheValid = new BitVector32(0);   // Condense boolean bits
         private ItemInfo _highlightedInfo; // info about the ComboBoxItem which is "highlighted"

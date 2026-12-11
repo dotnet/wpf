@@ -2,13 +2,13 @@
 
 Certain assemblies in WPF contain cycles - they use types from other assemblies which, in turn, use types from them, effectively creating a cycle.
 
-To allow assemblies to compile, we introduced cycle-breaking assemblies which re-define the problematic types (without an implementation and/or closure) and allow projects to referene them instead of referencing themselves, and break the cycle.
+To allow assemblies to compile, we introduced cycle-breaking assemblies which re-define the problematic types (without an implementation and/or closure) and allow projects to reference them instead of referencing themselves, and break the cycle.
 
 There are 2 types of cycle breaking assemblies:
 
 * **Implementation cycle breakers**
 
-    An implementation cycle breaker assembly is referenced directly from a project that uses types from another "cycled" assembly in its implementation. An implemention cycle breaking assembly is likely to include types *and* their closures, because the closure may be used from the calling assembly.
+    An implementation cycle breaker assembly is referenced directly from a project that uses types from another "cycled" assembly in its implementation. An implementation cycle breaking assembly is likely to include types *and* their closures, because the closure may be used from the calling assembly.
 
 * **API cycle breakers**
 

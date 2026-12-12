@@ -188,6 +188,17 @@ namespace System.Windows.Controls
 
         #region Implementation
 
+        // WinUI gives the items of a drop-down opened by touch more room: they go to TouchInputMode, whose storyboard sets
+        // the content margin to ComboBoxItemThemeTouchPadding (ComboBox_themeresources.xaml, "InputModeStates").
+        internal override void ChangeVisualState(bool useTransitions)
+        {
+            VisualStateManager.GoToState(this,
+                ParentComboBox is { IsDropDownOpenedByTouch: true } ? VisualStates.StateTouchInputMode : VisualStates.StateInputModeDefault,
+                useTransitions);
+
+            base.ChangeVisualState(useTransitions);
+        }
+
         private ComboBox ParentComboBox
         {
             get

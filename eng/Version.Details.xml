@@ -22,9 +22,9 @@
       <Uri>https://github.com/dotnet/dotnet</Uri>
       <Sha>f988e175d6616e5329c65398378e8a3a72fb824a</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.Wpf.DncEng" Version="11.0.0-preview.2.26270.1">
+    <Dependency Name="Microsoft.DotNet.Wpf.DncEng" Version="11.0.0-servicing.26615.8">
       <Uri>https://dev.azure.com/dnceng/internal/_git/dotnet-wpf-int</Uri>
-      <Sha>a6da41e859712fcb3f2e5ed3474bdf86b4e5046a</Sha>
+      <Sha>c4bff9ebade9d7ddaf7b3d5b172947fb4c9fdea5</Sha>
     </Dependency>
     <Dependency Name="System.Resources.Extensions" Version="11.0.2">
       <Uri>https://github.com/dotnet/dotnet</Uri>

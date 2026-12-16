@@ -2555,6 +2555,12 @@ namespace Microsoft.Windows.Shell
         private void _UpdateImmersiveDarkMode()
         {
             bool? dark = _GetEffectiveDarkMode();
+            if (!dark.HasValue && _appliedDarkMode.HasValue)
+            {
+                // CaptionTheme went back to Auto with no Fluent theme deciding: restore the light default.
+                dark = false;
+            }
+
             if (!dark.HasValue || dark == _appliedDarkMode)
             {
                 return;
@@ -2722,15 +2728,22 @@ namespace Microsoft.Windows.Shell
                 NativeMethods.DwmSetWindowAttributeWindowCornerPreference(_hwnd, DWMWCP.DEFAULT);
                 _appliedCornerPreference = null;
             }
+            if (_appliedDarkMode.HasValue)
+            {
+                // Like the colors, back to the documented default (light): the attribute cannot be read, so the
+                // value an application may have set on its own before the chrome is not known.
+                if (_appliedDarkMode.Value)
+                {
+                    NativeMethods.DwmSetWindowAttributeUseImmersiveDarkMode(_hwnd, false);
+                }
+                _appliedDarkMode = null;
+            }
             if (_appliedBackdrop != DWMSBT.DWMSBT_AUTO)
             {
                 NativeMethods.DwmSetWindowAttributeSystemBackdropType(_hwnd, DWMSBT.DWMSBT_NONE);
                 _appliedBackdrop = DWMSBT.DWMSBT_AUTO;
             }
             _isBackdropApplied = false;
-
-            // The caption theme is left as is: there is no "unset" value for DWMWA_USE_IMMERSIVE_DARK_MODE and
-            // the ThemeManager keeps owning it for Fluent windows.
 
             if (_themeAttributesApplied)
             {

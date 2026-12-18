@@ -334,6 +334,16 @@ namespace MS.Internal.Automation
             }
         }
 
+        // Liveness check for cache maintenance. Unlike Peer, does not renew the keep-alive window, so
+        // housekeeping cannot keep peers rooted that UIA clients no longer use.
+        internal AutomationPeer PeerWithoutKeepAlive
+        {
+            get
+            {
+                return _peer is WeakReference weak ? (AutomationPeer)weak.Target : (AutomationPeer)_peer;
+            }
+        }
+
         #endregion Internal Methods
 
 
@@ -568,7 +578,7 @@ namespace MS.Internal.Automation
                 }
 
                 Dispatcher dispatcher = peer.Dispatcher;
-                if (dispatcher == null)
+                if (dispatcher == null || dispatcher.HasShutdownStarted)
                 {
                     return;
                 }
@@ -580,20 +590,79 @@ namespace MS.Internal.Automation
                     _tracked[peer] = _generation;
                 }
 
-                if (_timer == null)
+                DispatcherTimer timer = _timer;
+                if (timer == null || timer.Dispatcher.HasShutdownStarted)
                 {
                     lock (_timerLock)
                     {
                         // The constructor associates the timer with the supplied dispatcher and starts it, so this
-                        // is safe to call from the UIA worker thread that drives the proxy.
-                        _timer ??= new DispatcherTimer(Window, DispatcherPriority.Background, OnTick, dispatcher);
+                        // is safe from the UIA worker thread.
+                        if (_timer == null || _timer.Dispatcher.HasShutdownStarted)
+                        {
+                            SetTimer(dispatcher);
+                        }
                     }
+                }
+            }
+
+            // Replaces the process-wide timer; call under _timerLock. The timer is bound to one dispatcher, so
+            // track that dispatcher's shutdown to hand the sweep off before its ticks stop for good.
+            private static void SetTimer(Dispatcher dispatcher)
+            {
+                if (_timer != null)
+                {
+                    _timer.Stop();
+                    _timer.Dispatcher.ShutdownStarted -= OnDispatcherShutdownStarted;
+                    _timer = null;
+                }
+
+                if (dispatcher != null)
+                {
+                    dispatcher.ShutdownStarted += OnDispatcherShutdownStarted;
+                    _timer = new DispatcherTimer(Window, DispatcherPriority.Background, OnTick, dispatcher);
+                }
+            }
+
+            private static void OnDispatcherShutdownStarted(object sender, EventArgs e)
+            {
+                lock (_timerLock)
+                {
+                    if (_timer == null || _timer.Dispatcher != sender)
+                    {
+                        return;
+                    }
+
+                    // HasShutdownStarted is not yet set on the sender while this event is raised. Peers of a dead
+                    // dispatcher can no longer be used by UIA, so release them; move the timer to a live one.
+                    Dispatcher live = null;
+                    foreach (KeyValuePair<AutomationPeer, int> entry in _tracked)
+                    {
+                        Dispatcher dispatcher = entry.Key.Dispatcher;
+                        if (dispatcher == sender || dispatcher.HasShutdownStarted)
+                        {
+                            _tracked.TryRemove(entry);
+                        }
+                        else
+                        {
+                            live ??= dispatcher;
+                        }
+                    }
+
+                    SetTimer(live);
                 }
             }
 
             private static void OnTick(object sender, EventArgs e)
             {
-                // Runs only on the timer's dispatcher thread, so it is the sole writer of _generation.
+                // A timer replaced during a dispatcher-shutdown handoff may still tick once; let only the
+                // current timer advance the generation.
+                if (sender != _timer)
+                {
+                    ((DispatcherTimer)sender).Stop();
+                    return;
+                }
+
+                // Only the current timer reaches here, on its dispatcher thread, so it is the sole writer of _generation.
                 int cutoff = ++_generation - 1;
                 foreach (KeyValuePair<AutomationPeer, int> entry in _tracked)
                 {
@@ -610,16 +679,15 @@ namespace MS.Internal.Automation
                     lock (_timerLock)
                     {
                         // Re-check under the lock so a peer added between the test and the stop keeps ticking.
-                        if (_tracked.IsEmpty && _timer != null)
+                        if (_tracked.IsEmpty && _timer == sender)
                         {
-                            _timer.Stop();
-                            _timer = null;
+                            SetTimer(null);
 
                             // A KeepAlive can add a peer and still see the not-yet-cleared timer; recreate it so
                             // that peer is not left rooted with no tick to release it.
                             if (!_tracked.IsEmpty)
                             {
-                                _timer = new DispatcherTimer(Window, DispatcherPriority.Background, OnTick, Dispatcher.CurrentDispatcher);
+                                SetTimer(Dispatcher.CurrentDispatcher);
                             }
                         }
                     }
@@ -682,6 +750,10 @@ namespace MS.Internal.Automation
 
             // Attempt counts kept only for the rare re-queued failures, not as a field on every proxy.
             private static readonly Dictionary<ElementProxy, int> _failedAttempts = new Dictionary<ElementProxy, int>();
+
+            // Live dispatchers that registered proxies; the sweep can run on any of them, so one is chosen when
+            // the timer's dispatcher shuts down.
+            private static readonly List<Dispatcher> _dispatchers = new List<Dispatcher>();
             private static DispatcherTimer _timer;
 
             internal static void Register(ElementProxy proxy, Dispatcher dispatcher)
@@ -694,7 +766,53 @@ namespace MS.Internal.Automation
                 lock (_lock)
                 {
                     _registry.Add(new WeakReference<ElementProxy>(proxy));
-                    _timer ??= new DispatcherTimer(Window, DispatcherPriority.Background, OnTick, dispatcher);
+
+                    if (!dispatcher.HasShutdownStarted && !_dispatchers.Contains(dispatcher))
+                    {
+                        _dispatchers.RemoveAll(d => d.HasShutdownStarted);
+                        _dispatchers.Add(dispatcher);
+                    }
+
+                    // If this dispatcher is shutting down, the next Register restarts the sweep.
+                    if ((_timer == null || _timer.Dispatcher.HasShutdownStarted) && !dispatcher.HasShutdownStarted)
+                    {
+                        SetTimer(dispatcher);
+                    }
+                }
+            }
+
+            // Replaces the process-wide timer; call under _lock. The timer is bound to one dispatcher, so track
+            // that dispatcher's shutdown to hand the sweep off before its ticks stop for good.
+            private static void SetTimer(Dispatcher dispatcher)
+            {
+                if (_timer != null)
+                {
+                    _timer.Stop();
+                    _timer.Dispatcher.ShutdownStarted -= OnDispatcherShutdownStarted;
+                    _timer = null;
+                }
+
+                if (dispatcher != null)
+                {
+                    dispatcher.ShutdownStarted += OnDispatcherShutdownStarted;
+                    _timer = new DispatcherTimer(Window, DispatcherPriority.Background, OnTick, dispatcher);
+                }
+            }
+
+            private static void OnDispatcherShutdownStarted(object sender, EventArgs e)
+            {
+                lock (_lock)
+                {
+                    if (_timer == null || _timer.Dispatcher != sender)
+                    {
+                        return;
+                    }
+
+                    // HasShutdownStarted is not yet set on the sender while this event is raised. Disconnecting a
+                    // collected peer's proxy needs no dispatcher affinity, so any live UI thread can host the sweep.
+                    // With none left, entries wait for the next Register.
+                    _dispatchers.RemoveAll(d => d == sender || d.HasShutdownStarted);
+                    SetTimer(_dispatchers.Count > 0 ? _dispatchers[0] : null);
                 }
             }
 
@@ -705,6 +823,14 @@ namespace MS.Internal.Automation
 
                 lock (_lock)
                 {
+                    // A timer replaced during a dispatcher-shutdown handoff may still tick once; only the
+                    // current timer sweeps.
+                    if (sender != _timer)
+                    {
+                        ((DispatcherTimer)sender).Stop();
+                        return;
+                    }
+
                     int write = 0;
                     int disconnectCount = 0;
 
@@ -730,8 +856,8 @@ namespace MS.Internal.Automation
 
                     if (_registry.Count == 0 && toDisconnect == null)
                     {
-                        _timer.Stop();
-                        _timer = null;
+                        SetTimer(null);
+                        _dispatchers.Clear();
                     }
                 }
 

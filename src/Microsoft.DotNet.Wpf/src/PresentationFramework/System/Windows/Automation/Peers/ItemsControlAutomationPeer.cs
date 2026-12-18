@@ -678,7 +678,7 @@ namespace System.Windows.Automation.Peers
                         cleanUpItemsCollection.Add(dictionaryEntry.Key);
                         continue;
                     }
-                    ItemAutomationPeer peer = proxy.Peer as ItemAutomationPeer;
+                    ItemAutomationPeer peer = proxy.PeerWithoutKeepAlive as ItemAutomationPeer;
                     if(peer == null)
                         cleanUpItemsCollection.Add(dictionaryEntry.Key);
                 }
@@ -702,7 +702,7 @@ namespace System.Windows.Automation.Peers
                         cleanUpItemsCollection.Add(keyValuePair.Key);
                         continue;
                     }
-                    ItemAutomationPeer peer = proxy.Peer as ItemAutomationPeer;
+                    ItemAutomationPeer peer = proxy.PeerWithoutKeepAlive as ItemAutomationPeer;
                     if(peer == null)
                         cleanUpItemsCollection.Add(keyValuePair.Key);
                 }

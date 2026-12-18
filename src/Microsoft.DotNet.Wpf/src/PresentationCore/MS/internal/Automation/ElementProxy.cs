@@ -567,7 +567,14 @@ namespace MS.Internal.Automation
             {
                 // Order the caller's preceding registration before this check.
                 System.Threading.Interlocked.MemoryBarrier();
-                return dispatcher.HasShutdownStarted || _closing.TryGetValue(dispatcher, out _);
+
+                // A UI thread can also exit without InvokeShutdown (e.g. a secondary thread that ran ShowDialog
+                // and returned). ShutdownStarted is never raised then, so treat a dead thread as closed too, or
+                // timers bound to it would stop the keep-alive and disconnect sweeps for the whole process.
+                return dispatcher.HasShutdownStarted ||
+                       dispatcher.HasShutdownFinished ||
+                       !dispatcher.Thread.IsAlive ||
+                       _closing.TryGetValue(dispatcher, out _);
             }
         }
 

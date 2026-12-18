@@ -2169,17 +2169,9 @@
   <!--  Style and template for the DataGrid.  -->
   <Style x:Key="DefaultDataGridStyle" TargetType="{x:Type DataGrid}">
     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-    <Setter Property="Background">
-      <Setter.Value>
-        <SolidColorBrush Color="{DynamicResource ControlFillColorDefault}" />
-      </Setter.Value>
-    </Setter>
+    <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
     <Setter Property="RowBackground" Value="Transparent" />
-    <Setter Property="Foreground">
-      <Setter.Value>
-        <SolidColorBrush Color="{DynamicResource TextFillColorPrimary}" />
-      </Setter.Value>
-    </Setter>
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource ControlElevationBorderBrush}" />
     <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource ControlElevationBorderBrush}" />
     <Setter Property="VerticalGridLinesBrush" Value="{DynamicResource ControlElevationBorderBrush}" />
@@ -2263,11 +2255,7 @@
   <Style x:Key="DataGridCheckBoxElementDefaultStyle" TargetType="{x:Type CheckBox}">
     <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground">
-      <Setter.Value>
-        <SolidColorBrush Color="{DynamicResource TextFillColorPrimary}" />
-      </Setter.Value>
-    </Setter>
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource ControlElevationBorderBrush}" />
     <Setter Property="BorderThickness" Value="{StaticResource DataGridCheckBoxBorderThemeThickness}" />
     <Setter Property="Padding" Value="{StaticResource DataGridCheckBoxPadding}" />
@@ -3755,11 +3743,7 @@
         <Setter TargetName="Border" Property="Background" Value="{DynamicResource MenuBarItemBackgroundSelected}" />
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
-        <Setter Property="Foreground">
-          <Setter.Value>
-            <SolidColorBrush Color="{DynamicResource TextFillColorDisabled}" />
-          </Setter.Value>
-        </Setter>
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
       </Trigger>
       <Trigger Property="IsSubmenuOpen" Value="True">
         <Trigger.EnterActions>
@@ -3800,11 +3784,7 @@
         <Setter TargetName="HeaderPresenter" Property="Visibility" Value="Collapsed" />
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
-        <Setter Property="Foreground">
-          <Setter.Value>
-            <SolidColorBrush Color="{DynamicResource TextFillColorDisabled}" />
-          </Setter.Value>
-        </Setter>
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
       </Trigger>
     </ControlTemplate.Triggers>
   </ControlTemplate>
@@ -3840,11 +3820,7 @@
         <Setter TargetName="CheckBoxIcon" Property="Text" Value="{StaticResource MenuItemCheckedGlyph}" />
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
-        <Setter Property="Foreground">
-          <Setter.Value>
-            <SolidColorBrush Color="{DynamicResource TextFillColorDisabled}" />
-          </Setter.Value>
-        </Setter>
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
       </Trigger>
       <Trigger Property="InputGestureText" Value="">
         <Setter TargetName="InputGestureText" Property="Visibility" Value="Collapsed" />
@@ -3901,16 +3877,8 @@
                 <Setter TargetName="SubmenuBorder" Property="Padding" Value="0,3,0,3" />
             </Trigger>-->
       <Trigger Property="IsEnabled" Value="false">
-        <Setter Property="Foreground">
-          <Setter.Value>
-            <SolidColorBrush Color="{DynamicResource TextFillColorDisabled}" />
-          </Setter.Value>
-        </Setter>
-        <Setter TargetName="Chevron" Property="Foreground">
-          <Setter.Value>
-            <SolidColorBrush Color="{DynamicResource TextFillColorDisabled}" />
-          </Setter.Value>
-        </Setter>
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+        <Setter TargetName="Chevron" Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
       </Trigger>
       <Trigger Property="IsSubmenuOpen" Value="True">
         <Trigger.EnterActions>
@@ -4866,16 +4834,8 @@
     </Setter>
   </Style>
   <Style TargetType="{x:Type StatusBar}">
-    <Setter Property="Foreground">
-      <Setter.Value>
-        <SolidColorBrush Color="{DynamicResource TextFillColorPrimary}" />
-      </Setter.Value>
-    </Setter>
-    <Setter Property="Background">
-      <Setter.Value>
-        <SolidColorBrush Color="{DynamicResource ControlFillColorDefault}" />
-      </Setter.Value>
-    </Setter>
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource ControlElevationBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="12" />
@@ -5488,11 +5448,7 @@
     </Setter>
   </Style>
   <Style x:Key="ToolBarOverflowButtonStyle" TargetType="{x:Type ToggleButton}">
-    <Setter Property="Foreground">
-      <Setter.Value>
-        <SolidColorBrush Color="{DynamicResource TextFillColorTertiary}" />
-      </Setter.Value>
-    </Setter>
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="SnapsToDevicePixels" Value="True" />
     <Setter Property="OverridesDefaultStyle" Value="True" />
@@ -5527,10 +5483,7 @@
             <DockPanel>
               <ToggleButton ClickMode="Press" DockPanel.Dock="Right" IsChecked="{Binding IsOverflowOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" IsEnabled="{TemplateBinding HasOverflowItems}" Style="{StaticResource ToolBarOverflowButtonStyle}">
                 <Popup x:Name="OverflowPopup" AllowsTransparency="True" Focusable="False" IsOpen="{Binding IsOverflowOpen, RelativeSource={RelativeSource TemplatedParent}}" Placement="Bottom" PopupAnimation="Slide" StaysOpen="False">
-                  <Border x:Name="DropDownBorder" Margin="12,0,12,18" Padding="0,3,0,3" BorderBrush="{DynamicResource MenuBorderColorDefaultBrush}" BorderThickness="1" CornerRadius="8" SnapsToDevicePixels="True">
-                    <Border.Background>
-                      <SolidColorBrush Color="{DynamicResource SystemFillColorSolidNeutralBackground}" />
-                    </Border.Background>
+                  <Border x:Name="DropDownBorder" Margin="12,0,12,18" Padding="0,3,0,3" BorderBrush="{DynamicResource MenuBorderColorDefaultBrush}" BorderThickness="1" CornerRadius="8" SnapsToDevicePixels="True" Background="{DynamicResource SystemFillColorSolidNeutralBackgroundBrush}">
                     <ToolBarOverflowPanel x:Name="PART_ToolBarOverflowPanel" Margin="0" FocusVisualStyle="{x:Null}" Focusable="True" KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle" WrapWidth="200" />
                   </Border>
                 </Popup>
@@ -5552,11 +5505,7 @@
     </Setter>
   </Style>
   <Style x:Key="{x:Type ToolBarTray}" TargetType="{x:Type ToolBarTray}">
-    <Setter Property="Background">
-      <Setter.Value>
-        <SolidColorBrush Color="{DynamicResource ControlFillColorDefault}" />
-      </Setter.Value>
-    </Setter>
+    <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
     <Setter Property="Margin" Value="0" />
   </Style>
   <Thickness x:Key="ToolTipBorderPadding">9,6,9,8</Thickness>

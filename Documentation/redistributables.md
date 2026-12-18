@@ -11,7 +11,7 @@ This repository redistributes two assemblies.
 
 WPF has two C++/CLI `/clr:pure` assemblies - `DirectWriteForwarder.dll` and `System.Printing.dll`. 
 
-`/clr:pure` assemblies have a dependeny on VC Runtime assemblies today - i.e., they require `vcruntime140.dll` (or `vcruntime140d.dll` when compiled in `Debug` mode). 
+`/clr:pure` assemblies have a dependency on VC Runtime assemblies today - i.e., they require `vcruntime140.dll` (or `vcruntime140d.dll` when compiled in `Debug` mode). 
 
 This requires that end-users deploying WPF applications to install VC runtime redistributables. **We would like to avoid this.**
 
@@ -21,7 +21,7 @@ We would like to assure that `d3dcompiler_47.dll` to be available at runtime alo
 
 Both `vcruntime140.dll` and `d3dcompiler_47.dll` are redistributable assemblies, and we are allowed to bundle it with .NET Core 3.0 - and **therefore we choose to redistribute these assemblies with our runtime assemblies.**
 
-Since applications are free to redistribute these assemblies as well, and sometimes they take dependences on specific versions of these assemblies, we should create a design that does not clash with application's choices. In order to acheive this, we **rename the assemblies and change the import table in WPF assemblies to point to the renamed assemblies**. 
+Since applications are free to redistribute these assemblies as well, and sometimes they take dependences on specific versions of these assemblies, we should create a design that does not clash with application's choices. In order to achieve this, we **rename the assemblies and change the import table in WPF assemblies to point to the renamed assemblies**. 
 
 In other words, 
 

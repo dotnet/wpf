@@ -2,7 +2,7 @@
 
 ### What is msvcurt-c1xx in global.json? 
 
-In late Feb 2019, we discovered a bug in the C++/CLI compiler for .NET Core that requried the front-end (`c1xx.dll`) and the libraries (`msvcurt(d)_netcore.lib`) to be rebuilt. 
+In late Feb 2019, we discovered a bug in the C++/CLI compiler for .NET Core that required the front-end (`c1xx.dll`) and the libraries (`msvcurt(d)_netcore.lib`) to be rebuilt. 
 
 A fix was available in mid Mar, 2019, but this change could not make it into Dev16.0, and Dev16.1 Preview1 build weren't coming out until later in Apr, 2019. 
 

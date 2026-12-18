@@ -195,8 +195,53 @@ If you don't have the ability to build from source, you can update the *.runtime
 }
 ```
 
-#### Finding a specific version of Microsoft.WindowsDesktop.App that interests you
-Follow the steps defined [here](https://github.com/dotnet/arcade/blob/main/Documentation/SeePackagesLatestVersion.md) to get setup for [swagger API](https://maestro-prod.westus2.cloudapp.azure.com/swagger/ui/index.html). Note that you need to authorize each time you login, so keep note of your token or you'll have to generate a new one. Assuming you have a commit (and therefore an Azure DevOps build id) that you are interested in, you can enter the build id into your query.
+#### Finding which SDK or runtime contains a WPF commit
+WPF ships in the `Microsoft.WindowsDesktop.App` shared runtime, which is bundled with the .NET SDK. How a dotnet/wpf commit gets into a runtime build depends on the release:
+
+* **.NET 10 and later**: dotnet/wpf flows into the [.NET Virtual Monolithic Repository](https://github.com/dotnet/dotnet) (VMR), which builds the SDK and the runtimes. The VMR's `src/source-manifest.json` records the dotnet/wpf commit that each VMR commit contains.
+* **.NET 9 and earlier**: dotnet/wpf flows into [dotnet/windowsdesktop](https://github.com/dotnet/windowsdesktop), which builds `Microsoft.WindowsDesktop.App`.
+
+##### From a runtime to a WPF commit
+The product version of the WPF assemblies ends with `+<commit>`:
+
+```ps1
+(Get-Item "$env:ProgramFiles\dotnet\shared\Microsoft.WindowsDesktop.App\9.0.0\PresentationFramework.dll").VersionInfo.ProductVersion
+# 9.0.0-rtm.24529.2+a04736acb8edb533756131d3d5fc55f15cd03d6a
+```
+
+* For .NET 9 and earlier, this is the dotnet/wpf commit the runtime was built from.
+* For .NET 10 and later, this is a dotnet/dotnet commit. The dotnet/wpf commit is the `commitSha` of the `wpf` entry in `src/source-manifest.json` at that commit, for example `https://github.com/dotnet/dotnet/blob/b0f34d51fccc69fd334253924abd8d6853fad7aa/src/source-manifest.json` for 10.0.0.
+
+If you don't have the runtime installed, the same `PresentationFramework.dll` is in the [Microsoft.WindowsDesktop.App.Runtime.win-x64](https://www.nuget.org/packages/Microsoft.WindowsDesktop.App.Runtime.win-x64) package on NuGet.
+
+##### From an SDK to a WPF commit
+For .NET 10 and later, the VMR has a tag for each SDK release (`v10.0.100`, `v10.0.101`, ...), so the dotnet/wpf commit in an SDK is in `https://github.com/dotnet/dotnet/blob/v<sdk version>/src/source-manifest.json`.
+
+For earlier releases, first find the `Microsoft.WindowsDesktop.App` version that the SDK bundles, either from `Microsoft.NETCoreSdk.BundledVersions.props` (see [above](#testing-specific-versions-of-the-microsoftwindowsdesktopapp-runtime)) or from the release metadata for that major version (for example [9.0/releases.json](https://builds.dotnet.microsoft.com/dotnet/release-metadata/9.0/releases.json), which lists the `sdk` and `windowsdesktop` versions of each release). Then look up that runtime as described above.
+
+##### Checking whether a build contains your commit
+Once you have the dotnet/wpf commit of a build, check whether your commit is one of its ancestors in a clone of dotnet/wpf:
+
+```ps1
+git fetch origin <build commit>
+git merge-base --is-ancestor <your commit> <build commit>
+if ($LASTEXITCODE -eq 0) { "included" } else { "not included" }
+```
+
+To find the first release that contains your commit, repeat this for each release in order. For .NET 10 and later:
+
+```ps1
+$commit = "<your commit>"
+foreach ($tag in "v10.0.100", "v10.0.101", "v10.0.102") {
+    $manifest = Invoke-RestMethod "https://raw.githubusercontent.com/dotnet/dotnet/$tag/src/source-manifest.json"
+    $wpf = ($manifest.repositories | Where-Object path -eq "wpf").commitSha
+    git fetch -q origin $wpf
+    git merge-base --is-ancestor $commit $wpf
+    if ($LASTEXITCODE -eq 0) { "$tag contains $commit"; break }
+}
+```
+
+A commit on `main` ships in the major version that `main` currently targets (`MajorVersion` in [eng/Versions.props](../eng/Versions.props)). Servicing releases of other versions only contain it if it was also merged into that version's `release/<version>` branch.
 
 ### Testing PresentationBuildTasks
 

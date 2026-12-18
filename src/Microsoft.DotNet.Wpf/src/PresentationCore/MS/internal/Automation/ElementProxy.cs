@@ -545,6 +545,32 @@ namespace MS.Internal.Automation
 
         #region data-item peer keep-alive
 
+        // Dispatcher raises ShutdownStarted before HasShutdownStarted becomes true. The shutdown handlers
+        // mark their dispatcher here first so racing registrations treat it as closed throughout that gap.
+        // Weakly keyed so a dead dispatcher is not rooted.
+        private static class ClosingDispatchers
+        {
+            private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Dispatcher, object> _closing =
+                new System.Runtime.CompilerServices.ConditionalWeakTable<Dispatcher, object>();
+
+            private static readonly object s_marker = new object();
+
+            internal static void Mark(Dispatcher dispatcher)
+            {
+                _closing.GetValue(dispatcher, _ => s_marker);
+
+                // Order the mark before the caller's subsequent cleanup scan.
+                System.Threading.Interlocked.MemoryBarrier();
+            }
+
+            internal static bool IsClosing(Dispatcher dispatcher)
+            {
+                // Order the caller's preceding registration before this check.
+                System.Threading.Interlocked.MemoryBarrier();
+                return dispatcher.HasShutdownStarted || _closing.TryGetValue(dispatcher, out _);
+            }
+        }
+
         // Bounds the lifetime of weakly-referenced data-item peers so an in-flight UIA traversal cannot
         // observe one collected mid-walk, without reintroducing the unbounded leak. Touched peers are
         // strong-rooted and rotated out by a Background DispatcherTimer once untouched for a window.
@@ -578,7 +604,7 @@ namespace MS.Internal.Automation
                 }
 
                 Dispatcher dispatcher = peer.Dispatcher;
-                if (dispatcher == null || dispatcher.HasShutdownStarted)
+                if (dispatcher == null || ClosingDispatchers.IsClosing(dispatcher))
                 {
                     return;
                 }
@@ -590,14 +616,23 @@ namespace MS.Internal.Automation
                     _tracked[peer] = _generation;
                 }
 
+                // The shutdown handler marks its dispatcher before purging, and we re-check after inserting, so
+                // either the purge sees this entry or we see the mark and drop it ourselves.
+                if (ClosingDispatchers.IsClosing(dispatcher))
+                {
+                    _tracked.TryRemove(peer, out _);
+                    return;
+                }
+
                 DispatcherTimer timer = _timer;
-                if (timer == null || timer.Dispatcher.HasShutdownStarted)
+                if (timer == null || ClosingDispatchers.IsClosing(timer.Dispatcher))
                 {
                     lock (_timerLock)
                     {
                         // The constructor associates the timer with the supplied dispatcher and starts it, so this
-                        // is safe from the UIA worker thread.
-                        if (_timer == null || _timer.Dispatcher.HasShutdownStarted)
+                        // is safe from the UIA worker thread. Never bind it to a dispatcher that is shutting down.
+                        if ((_timer == null || ClosingDispatchers.IsClosing(_timer.Dispatcher)) &&
+                            !ClosingDispatchers.IsClosing(dispatcher))
                         {
                             SetTimer(dispatcher);
                         }
@@ -632,13 +667,16 @@ namespace MS.Internal.Automation
                         return;
                     }
 
-                    // HasShutdownStarted is not yet set on the sender while this event is raised. Peers of a dead
-                    // dispatcher can no longer be used by UIA, so release them; move the timer to a live one.
+                    // HasShutdownStarted is not yet set on the sender while this event is raised, so mark it first:
+                    // a concurrent KeepAlive then either inserts before the purge below or sees the mark. Peers of
+                    // a dead dispatcher can no longer be used by UIA, so release them; move the timer to a live one.
+                    ClosingDispatchers.Mark((Dispatcher)sender);
+
                     Dispatcher live = null;
                     foreach (KeyValuePair<AutomationPeer, int> entry in _tracked)
                     {
                         Dispatcher dispatcher = entry.Key.Dispatcher;
-                        if (dispatcher == sender || dispatcher.HasShutdownStarted)
+                        if (ClosingDispatchers.IsClosing(dispatcher))
                         {
                             _tracked.TryRemove(entry);
                         }
@@ -767,14 +805,15 @@ namespace MS.Internal.Automation
                 {
                     _registry.Add(new WeakReference<ElementProxy>(proxy));
 
-                    if (!dispatcher.HasShutdownStarted && !_dispatchers.Contains(dispatcher))
+                    if (!ClosingDispatchers.IsClosing(dispatcher) && !_dispatchers.Contains(dispatcher))
                     {
-                        _dispatchers.RemoveAll(d => d.HasShutdownStarted);
+                        _dispatchers.RemoveAll(ClosingDispatchers.IsClosing);
                         _dispatchers.Add(dispatcher);
                     }
 
                     // If this dispatcher is shutting down, the next Register restarts the sweep.
-                    if ((_timer == null || _timer.Dispatcher.HasShutdownStarted) && !dispatcher.HasShutdownStarted)
+                    if ((_timer == null || ClosingDispatchers.IsClosing(_timer.Dispatcher)) &&
+                        !ClosingDispatchers.IsClosing(dispatcher))
                     {
                         SetTimer(dispatcher);
                     }
@@ -808,10 +847,12 @@ namespace MS.Internal.Automation
                         return;
                     }
 
-                    // HasShutdownStarted is not yet set on the sender while this event is raised. Disconnecting a
-                    // collected peer's proxy needs no dispatcher affinity, so any live UI thread can host the sweep.
-                    // With none left, entries wait for the next Register.
-                    _dispatchers.RemoveAll(d => d == sender || d.HasShutdownStarted);
+                    // HasShutdownStarted is not yet set on the sender while this event is raised; mark it so a
+                    // Register racing this handler cannot re-adopt it. Disconnecting a collected peer's proxy needs
+                    // no dispatcher affinity, so any live UI thread can host the sweep. With none left, entries wait
+                    // for the next Register.
+                    ClosingDispatchers.Mark((Dispatcher)sender);
+                    _dispatchers.RemoveAll(ClosingDispatchers.IsClosing);
                     SetTimer(_dispatchers.Count > 0 ? _dispatchers[0] : null);
                 }
             }

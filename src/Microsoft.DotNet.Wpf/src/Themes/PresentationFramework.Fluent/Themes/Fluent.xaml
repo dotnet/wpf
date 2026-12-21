@@ -1003,13 +1003,20 @@
     <Setter Property="Padding" Value="{DynamicResource ComboBoxPadding}" />
     <Setter Property="Border.CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
     <Setter Property="Popup.PopupAnimation" Value="None" />
-    <Setter Property="Popup.Placement" Value="Bottom" />
+    <!--
+            WinUI opens a non-editable ComboBox with the selected item centred on the box (ComboBox_Partial.cpp:
+            ArrangePopup(!IsEditable()), "Don't center the selected item for Editable mode"), and an editable one below
+            it (Placement Bottom, set by the IsEditable trigger: Popup shrinks a Bottom list to the room above or below, which it does not
+            do for Custom). Custom placement lets ComboBox place the drop-down that way (ComboBox.PlaceDropDown).
+        -->
+    <Setter Property="Popup.Placement" Value="Custom" />
     <Setter Property="SnapsToDevicePixels" Value="True" />
     <Setter Property="OverridesDefaultStyle" Value="True" />
     <Setter Property="Template" Value="{StaticResource DefaultComboBoxTemplate}" />
     <Style.Triggers>
       <Trigger Property="IsEditable" Value="True">
         <Setter Property="Template" Value="{StaticResource EditableComboBoxTemplate}" />
+      <Setter Property="Popup.Placement" Value="Bottom" />
       </Trigger>
     </Style.Triggers>
   </Style>

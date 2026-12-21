@@ -1453,7 +1453,31 @@ namespace System.Windows.Automation.Peers
         ///
         internal int[] GetRuntimeId()
         {
-            return new int [] { 7, Environment.ProcessId, this.GetHashCode() };
+            // UiaDisconnectProvider matches providers by runtime id, so ids must not collide between
+            // live peers once stale proxies are disconnected. Object hash codes are not unique; use a
+            // process-wide counter instead, keeping the legacy id when disconnect is disabled.
+            if (CoreAppContextSwitches.DisableUiaProviderDisconnect)
+            {
+                return new int [] { 7, Environment.ProcessId, this.GetHashCode() };
+            }
+
+            int id = _runtimeId;
+            if (id == 0)
+            {
+                int newId;
+                do
+                {
+                    newId = System.Threading.Interlocked.Increment(ref s_nextRuntimeId);
+                } while (newId == 0);
+
+                id = System.Threading.Interlocked.CompareExchange(ref _runtimeId, newId, 0);
+                if (id == 0)
+                {
+                    id = newId;
+                }
+            }
+
+            return new int [] { 7, Environment.ProcessId, id };
         }
 
         ///
@@ -2501,6 +2525,8 @@ namespace System.Windows.Automation.Peers
 
         private static Hashtable s_patternInfo;
         private static Hashtable s_propertyInfo;
+        private static int s_nextRuntimeId;
+        private int _runtimeId;
 
         private int _index = -1;
         private IntPtr _hwnd;

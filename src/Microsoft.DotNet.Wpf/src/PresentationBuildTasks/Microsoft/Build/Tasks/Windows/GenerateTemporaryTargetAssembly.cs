@@ -265,10 +265,10 @@ namespace Microsoft.Build.Tasks.Windows
                 AddNewItems(xmlProjectDoc, AnalyzerTypeName, Analyzers);
 
                 // Replace implicit SDK imports with explicit SDK imports
-                ReplaceImplicitImports(xmlProjectDoc);
+                XmlNode sdkTargetsImport = ReplaceImplicitImports(xmlProjectDoc);
 
-                // Add properties required for temporary assembly compilation
-                var properties = new List<(string PropertyName, string PropertyValue)>
+                // Add properties that must be available before SDK props are evaluated.
+                var earlyProperties = new List<(string PropertyName, string PropertyValue)>
                 {
                     ( nameof(AssemblyName), AssemblyName ),
                     ( nameof(IntermediateOutputPath), IntermediateOutputPath ),
@@ -281,7 +281,17 @@ namespace Microsoft.Build.Tasks.Windows
                 //Removing duplicate AssemblyName
                 RemovePropertiesByName(xmlProjectDoc, nameof(AssemblyName));
 
-                AddNewProperties(xmlProjectDoc, properties);
+                PrependNewProperties(xmlProjectDoc, earlyProperties);
+
+                // Preserve the evaluated identity after project props and imports have run, but before SDK targets
+                // derive TargetName and related properties from it.
+                var identityProperties = new List<(string PropertyName, string PropertyValue)>
+                {
+                    ( nameof(AssemblyName), AssemblyName ),
+                    ( nameof(RootNamespace), RootNamespace ),
+                };
+
+                InsertNewPropertiesBefore(xmlProjectDoc, identityProperties, sdkTargetsImport ?? FindTargetsImport(xmlProjectDoc));
 
                 // Save the xmlDocument content into the temporary project file.
                 xmlProjectDoc.Save(TemporaryTargetAssemblyProjectName);
@@ -749,21 +759,41 @@ namespace Microsoft.Build.Tasks.Windows
             }
         }
 
-        private void AddNewProperties(XmlDocument xmlProjectDoc, List<(string PropertyName, string PropertyValue)> properties )
+        private static void PrependNewProperties(XmlDocument xmlProjectDoc, List<(string PropertyName, string PropertyValue)> properties)
+        {
+            XmlNode propertyGroup = CreatePropertyGroup(xmlProjectDoc, properties);
+            xmlProjectDoc.DocumentElement.PrependChild(propertyGroup);
+        }
+
+        private static void InsertNewPropertiesBefore(
+            XmlDocument xmlProjectDoc,
+            List<(string PropertyName, string PropertyValue)> properties,
+            XmlNode insertionPoint)
+        {
+            XmlNode propertyGroup = CreatePropertyGroup(xmlProjectDoc, properties);
+
+            if (insertionPoint == null)
+            {
+                xmlProjectDoc.DocumentElement.AppendChild(propertyGroup);
+            }
+            else
+            {
+                xmlProjectDoc.DocumentElement.InsertBefore(propertyGroup, insertionPoint);
+            }
+        }
+
+        private static XmlNode CreatePropertyGroup(XmlDocument xmlProjectDoc, List<(string PropertyName, string PropertyValue)> properties)
         {
             if (xmlProjectDoc == null || properties == null )
             {
-                // When the parameters are not valid, simply return it, instead of throwing exceptions.
-                return;
+                return null;
             }
 
             XmlNode root = xmlProjectDoc.DocumentElement;
 
             // Create a new PropertyGroup element
             XmlNode nodeItemGroup = xmlProjectDoc.CreateElement("PropertyGroup", root.NamespaceURI);
-            root.PrependChild(nodeItemGroup);
 
-            // Append this new ItemGroup item into the list of children of the document root.
             foreach(var property in properties)
             {
                 // Skip empty properties
@@ -777,20 +807,22 @@ namespace Microsoft.Build.Tasks.Windows
                     nodeItemGroup.AppendChild(nodeItem);
                 }
             }
+
+            return nodeItemGroup;
         }
 
         //
         // Replace implicit SDK imports with explicit imports
         //
-        private static void ReplaceImplicitImports(XmlDocument xmlProjectDoc)
+        private static XmlNode ReplaceImplicitImports(XmlDocument xmlProjectDoc)
         {
             if (xmlProjectDoc == null)
             {
-                // When the parameters are not valid, simply return it, instead of throwing exceptions.
-                return;
+                return null;
             }
 
             XmlNode root = xmlProjectDoc.DocumentElement;
+            XmlNode firstNodeImportTargets = null;
 
             for (int i = 0; i < root.Attributes.Count; i++)
             {
@@ -852,6 +884,7 @@ namespace Microsoft.Build.Tasks.Windows
                         if (previousNodeImportTargets == null)
                         {
                             previousNodeImportTargets = root.AppendChild(nodeImportTargets);
+                            firstNodeImportTargets = previousNodeImportTargets;
                         }
                         else
                         {
@@ -860,6 +893,166 @@ namespace Microsoft.Build.Tasks.Windows
                     }
                 }
             }
+
+            return firstNodeImportTargets;
+        }
+
+        private static XmlNode FindTargetsImport(XmlDocument xmlProjectDoc)
+        {
+            XmlNode root = xmlProjectDoc?.DocumentElement;
+            if (root == null)
+            {
+                return null;
+            }
+
+            XmlNode firstTargetsImport = null;
+            foreach (XmlNode childNode in root.ChildNodes)
+            {
+                if (childNode is not XmlElement element)
+                {
+                    continue;
+                }
+
+                if (IsElement(element, "Import"))
+                {
+                    if (IsSdkTargetsImport(element))
+                    {
+                        return element;
+                    }
+
+                    if (firstTargetsImport == null && IsTargetsImport(element))
+                    {
+                        firstTargetsImport = element;
+                    }
+                }
+                else if (IsElement(element, "ImportGroup"))
+                {
+                    foreach (XmlNode importNode in element.ChildNodes)
+                    {
+                        if (importNode is not XmlElement import || !IsElement(import, "Import"))
+                        {
+                            continue;
+                        }
+
+                        if (IsSdkTargetsImport(import))
+                        {
+                            return SplitImportGroupBefore(element, import);
+                        }
+
+                        if (firstTargetsImport == null && IsTargetsImport(import))
+                        {
+                            firstTargetsImport = element;
+                        }
+                    }
+                }
+            }
+
+            return firstTargetsImport;
+        }
+
+        // "Sdk.targets" is the file MSBuild imports implicitly at the bottom for <Project Sdk="...">;
+        // the Sdk attribute alone cannot distinguish it from the "Sdk.props" import at the top.
+        private static bool IsSdkTargetsImport(XmlElement import) =>
+            !string.IsNullOrEmpty(import.GetAttribute("Sdk")) &&
+            string.Equals(import.GetAttribute("Project"), "Sdk.targets", StringComparison.OrdinalIgnoreCase);
+
+        private static bool IsElement(XmlNode node, string localName) =>
+            node is XmlElement element && string.Equals(element.LocalName, localName, StringComparison.Ordinal);
+
+        private static bool IsTargetsImport(XmlElement import) =>
+            import.GetAttribute("Project").EndsWith(".targets", StringComparison.OrdinalIgnoreCase);
+
+        // Returns the node before which the assembly identity properties should be inserted, so that they are
+        // evaluated after every import that precedes firstImportToMove (Sdk.targets) in importGroup, but before
+        // firstImportToMove itself. If the group has earlier imports, it is split in two so that the properties
+        // can be placed between the halves.
+        //
+        // MSBuild evaluates an ImportGroup condition once, before any of its imports. After a split, each half
+        // would evaluate the condition separately, and an import in the first half could change a property it
+        // uses. To keep the original behavior, the condition is evaluated once in front of the group into a
+        // property, and both halves test that property instead. For example:
+        //
+        //  <ImportGroup Condition="'$(X)' == 'true'">
+        //    <Import Project="A.targets" />
+        //    <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+        //  </ImportGroup>
+        //
+        // becomes
+        //
+        //  <PropertyGroup>
+        //    <_WpfTempProjectImportGroupCondition>false</_WpfTempProjectImportGroupCondition>
+        //    <_WpfTempProjectImportGroupCondition Condition="'$(X)' == 'true'">true</_WpfTempProjectImportGroupCondition>
+        //  </PropertyGroup>
+        //  <ImportGroup Condition="'$(_WpfTempProjectImportGroupCondition)' == 'true'">
+        //    <Import Project="A.targets" />
+        //  </ImportGroup>
+        //  <!-- identity properties are inserted here -->
+        //  <ImportGroup Condition="'$(_WpfTempProjectImportGroupCondition)' == 'true'">
+        //    <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+        //  </ImportGroup>
+        //
+        // so that A.targets setting X to false cannot stop Sdk.targets from being imported.
+        private static XmlNode SplitImportGroupBefore(
+            XmlElement importGroup,
+            XmlElement firstImportToMove)
+        {
+            bool hasEarlierImport = false;
+            foreach (XmlNode childNode in importGroup.ChildNodes)
+            {
+                if (ReferenceEquals(childNode, firstImportToMove))
+                {
+                    break;
+                }
+
+                if (IsElement(childNode, "Import"))
+                {
+                    hasEarlierImport = true;
+                    break;
+                }
+            }
+
+            if (!hasEarlierImport)
+            {
+                return importGroup;
+            }
+
+            XmlElement newImportGroup = (XmlElement)importGroup.CloneNode(deep: false);
+            XmlNode parentNode = importGroup.ParentNode;
+
+            string condition = importGroup.GetAttribute("Condition");
+            if (!string.IsNullOrEmpty(condition))
+            {
+                // At most one group is split per temporary project, so a fixed name is sufficient.
+                const string conditionPropertyName = "_WpfTempProjectImportGroupCondition";
+                XmlElement conditionPropertyGroup = importGroup.OwnerDocument.CreateElement("PropertyGroup", importGroup.NamespaceURI);
+
+                XmlElement conditionProperty = importGroup.OwnerDocument.CreateElement(conditionPropertyName, importGroup.NamespaceURI);
+                conditionProperty.InnerText = "false";
+                conditionPropertyGroup.AppendChild(conditionProperty);
+
+                conditionProperty = importGroup.OwnerDocument.CreateElement(conditionPropertyName, importGroup.NamespaceURI);
+                conditionProperty.InnerText = "true";
+                conditionProperty.SetAttribute("Condition", condition);
+                conditionPropertyGroup.AppendChild(conditionProperty);
+
+                parentNode.InsertBefore(conditionPropertyGroup, importGroup);
+
+                string savedCondition = $"'$({conditionPropertyName})' == 'true'";
+                importGroup.SetAttribute("Condition", savedCondition);
+                newImportGroup.SetAttribute("Condition", savedCondition);
+            }
+
+            parentNode.InsertAfter(newImportGroup, importGroup);
+
+            XmlNode nodeToMove = firstImportToMove;
+            while (nodeToMove != null)
+            {
+                XmlNode nextNode = nodeToMove.NextSibling;
+                newImportGroup.AppendChild(nodeToMove);
+                nodeToMove = nextNode;
+            }
+
+            return newImportGroup;
         }
 
         // Creates an XmlNode that contains an Import Project element
@@ -944,5 +1137,3 @@ namespace Microsoft.Build.Tasks.Windows
 
     #endregion GenerateProjectForLocalTypeReference Task class
 }
-
-

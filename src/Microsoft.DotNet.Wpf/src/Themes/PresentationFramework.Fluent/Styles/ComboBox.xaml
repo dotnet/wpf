@@ -31,6 +31,13 @@
 
     <Thickness x:Key="ComboBoxItemMargin">3,2,3,0</Thickness>
     <Thickness x:Key="ComboBoxItemContentMargin">10,8,8,8</Thickness>
+    <!--
+        WinUI (ComboBox_themeresources.xaml): a drop-down opened by touch gives its items
+        <Thickness x:Key="ComboBoxItemThemeTouchPadding">11,11,11,13</Thickness> and its list
+        <x:Double x:Key="ComboBoxPopupThemeTouchMinWidth">240</x:Double>. Otherwise the list has no minimum width of its own.
+    -->
+    <Thickness x:Key="ComboBoxItemThemeTouchPadding">11,11,11,13</Thickness>
+    <system:Double x:Key="ComboBoxPopupThemeTouchMinWidth">240</system:Double>
 
     <Style x:Key="DefaultComboBoxTextBoxStyle" TargetType="{x:Type TextBox}">
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -141,6 +148,20 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type ComboBoxItem}">
                     <Grid>
+                        <!-- WinUI's ComboBoxItem "InputModeStates": TouchInputMode sets the content margin to
+                             ComboBoxItemThemeTouchPadding when the drop-down was opened by touch. -->
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="InputModeStates">
+                                <VisualState x:Name="InputModeDefault" />
+                                <VisualState x:Name="TouchInputMode">
+                                    <Storyboard>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PART_ContentPresenter" Storyboard.TargetProperty="Margin">
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxItemThemeTouchPadding}" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
                         <Border
                             Name="ContentBorder"
                             Margin="{TemplateBinding Margin}"
@@ -186,6 +207,20 @@
 
     <ControlTemplate x:Key="DefaultComboBoxTemplate" TargetType="{x:Type ComboBox}">
         <Grid x:Name="LayoutGrid">
+            <!-- WinUI sizes the list for the input that opened it: ComboBoxPopupThemeTouchMinWidth after a touch,
+                 no minimum width otherwise (ComboBox::UpdateTemplateSettings, DropDownContentMinWidth). -->
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="InputModeStates">
+                    <VisualState x:Name="InputModeDefault" />
+                    <VisualState x:Name="TouchInputMode">
+                        <Storyboard>
+                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="DropDownScrollViewer" Storyboard.TargetProperty="MinWidth">
+                                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxPopupThemeTouchMinWidth}" />
+                            </ObjectAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="38" />
@@ -249,7 +284,8 @@
                         <TranslateTransform />
                     </Border.RenderTransform>
                     <Grid>
-                        <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                        <ScrollViewer x:Name="DropDownScrollViewer"
+                                      MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                       SnapsToDevicePixels="True"
                                       HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
                                       VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
@@ -361,6 +397,20 @@
 
     <ControlTemplate x:Key="EditableComboBoxTemplate" TargetType="{x:Type ComboBox}">
         <Grid x:Name="LayoutGrid">
+            <!-- WinUI sizes the list for the input that opened it: ComboBoxPopupThemeTouchMinWidth after a touch,
+                 no minimum width otherwise (ComboBox::UpdateTemplateSettings, DropDownContentMinWidth). -->
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="InputModeStates">
+                    <VisualState x:Name="InputModeDefault" />
+                    <VisualState x:Name="TouchInputMode">
+                        <Storyboard>
+                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="DropDownScrollViewer" Storyboard.TargetProperty="MinWidth">
+                                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxPopupThemeTouchMinWidth}" />
+                            </ObjectAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="38" />
@@ -429,7 +479,8 @@
                         <TranslateTransform />
                     </Border.RenderTransform>
                     <Grid>
-                        <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                        <ScrollViewer x:Name="DropDownScrollViewer"
+                                      MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                       SnapsToDevicePixels="True"
                                       HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
                                       VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"

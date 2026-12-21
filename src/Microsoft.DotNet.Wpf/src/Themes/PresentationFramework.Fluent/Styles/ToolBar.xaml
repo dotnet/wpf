@@ -160,11 +160,7 @@
     </Style>
 
     <Style x:Key="ToolBarOverflowButtonStyle" TargetType="{x:Type ToggleButton}">
-        <Setter Property="Foreground">
-            <Setter.Value>
-                <SolidColorBrush Color="{DynamicResource TextFillColorTertiary}" />
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="OverridesDefaultStyle" Value="True" />
@@ -235,10 +231,8 @@
                                         BorderBrush="{DynamicResource MenuBorderColorDefaultBrush}"
                                         BorderThickness="1"
                                         CornerRadius="8"
-                                        SnapsToDevicePixels="True">
-                                        <Border.Background>
-                                            <SolidColorBrush Color="{DynamicResource SystemFillColorSolidNeutralBackground}" />
-                                        </Border.Background>
+                                        SnapsToDevicePixels="True"
+                                        Background="{DynamicResource SystemFillColorSolidNeutralBackgroundBrush}">
 
                                         <ToolBarOverflowPanel
                                             x:Name="PART_ToolBarOverflowPanel"
@@ -276,11 +270,7 @@
     </Style>
 
     <Style x:Key="{x:Type ToolBarTray}" TargetType="{x:Type ToolBarTray}">
-        <Setter Property="Background">
-            <Setter.Value>
-                <SolidColorBrush Color="{DynamicResource ControlFillColorDefault}" />
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
         <Setter Property="Margin" Value="0" />
     </Style>
 

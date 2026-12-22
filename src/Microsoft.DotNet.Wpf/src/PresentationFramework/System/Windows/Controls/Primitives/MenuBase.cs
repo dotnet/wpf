@@ -219,7 +219,7 @@ namespace System.Windows.Controls.Primitives
             if (!menu.IsKeyboardFocusWithin && !menu.HasPushedMenuMode)
             {
                 // Call PushMenuMode just before focus enters the menu...
-                menu.PushMenuMode(/*isAcquireFocusMenuMode*/ true);
+                menu.TryPushMenuMode(/*isAcquireFocusMenuMode*/ true);
             }
         }
 
@@ -803,23 +803,24 @@ namespace System.Windows.Controls.Primitives
 
                     if (isMenuMode)
                     {
-                        // Take capture so that all mouse messages stay below the menu.
-                        if (!IsDescendant(this, Mouse.Captured as Visual) && !Mouse.Capture(this, CaptureMode.SubTree))
+                        bool captured = IsDescendant(this, Mouse.Captured as Visual) || Mouse.Capture(this, CaptureMode.SubTree);
+                        // Capture and PushMenuMode can synchronously cause the menu to exit.
+                        if (!IsMenuMode)
                         {
-                            // If we're unable to take capture, leave menu mode immediately.
+                            return;
+                        }
+
+                        if (!captured || (!HasPushedMenuMode && !TryPushMenuMode(/*isAcquireFocusMenuMode*/ false)))
+                        {
                             isMenuMode = _bitFlags[(int)MenuBaseFlags.IsMenuMode] = false;
+                        }
+                        else if (IsMenuMode)
+                        {
+                            RaiseClrEvent(InternalMenuModeChangedKey, EventArgs.Empty);
                         }
                         else
                         {
-                            // If we haven't pushed the menu mode yet (which
-                            // should have already happened if keyboard focus
-                            // is set within the menu), push it now.
-                            if (!HasPushedMenuMode)
-                            {
-                                PushMenuMode(/*isAcquireFocusMenuMode*/ false);
-                            }
-                            
-                            RaiseClrEvent(InternalMenuModeChangedKey, EventArgs.Empty);
+                            return;
                         }
                     }
 
@@ -835,8 +836,8 @@ namespace System.Windows.Controls.Primitives
                         }
 
                         // Note that this code path is also used to cleanup
-                        // the case where setting IsMenuMode=true fails due
-                        // to failure to gain capture. We pop out of the menu
+                        // failures to capture the mouse or find a presentation
+                        // source. We pop out of the menu
                         // mode irrespective of where it was pushed.
                         if (HasPushedMenuMode)
                         {
@@ -883,13 +884,20 @@ namespace System.Windows.Controls.Primitives
             set { _bitFlags[(int)MenuBaseFlags.OpenOnMouseEnter] = value; }
         }
 
-        private void PushMenuMode(bool isAcquireFocusMenuMode)
+        private bool TryPushMenuMode(bool isAcquireFocusMenuMode)
         {
             Debug.Assert(_pushedMenuMode == null);
-            _pushedMenuMode = PresentationSource.CriticalFromVisual(this);
-            Debug.Assert(_pushedMenuMode != null);
+            // A submenu popup can still receive focus after its menu has been detached.
+            PresentationSource source = PresentationSource.CriticalFromVisual(this);
+            if (source == null)
+            {
+                return false;
+            }
+
+            _pushedMenuMode = source;
             IsAcquireFocusMenuMode = isAcquireFocusMenuMode;
-            InputManager.UnsecureCurrent.PushMenuMode(_pushedMenuMode);
+            InputManager.UnsecureCurrent.PushMenuMode(source);
+            return true;
         }
 
         // **** Note:  This method is called via private reflection from RibbonMenuButton.

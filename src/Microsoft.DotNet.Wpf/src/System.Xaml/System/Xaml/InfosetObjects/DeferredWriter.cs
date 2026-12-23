@@ -175,6 +175,18 @@ namespace System.Xaml
                 throw new XamlInternalException(SR.Format(SR.TemplateNotCollected, "WriteEndMember"));
 
             case DeferringMode.TemplateDeferring:
+                if (_deferredTreeDepth == 0)
+                {
+                    // This ends the deferred property itself, but its content had no root object.
+                    // Drop the content and stop deferring, so that the caller can report the error
+                    // and then still unwind its stack.
+                    _deferredWriter.Close();
+                    _deferredWriter = null;
+                    _deferredList = null;
+                    _mode = DeferringMode.Off;
+                    break;
+                }
+
                 _deferredWriter.WriteEndMember();
                 _handled = true;
                 break;

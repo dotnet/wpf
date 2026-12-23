@@ -687,10 +687,19 @@ namespace System.Xaml
 
             // Deferring Checking
             //
+            bool wasDeferring = _deferringWriter.Mode == DeferringMode.TemplateDeferring;
             _deferringWriter.WriteEndMember();
             if (_deferringWriter.Handled)
             {
                 return;
+            }
+
+            // The deferred content was only text. Dispose also gets here when it closes an incomplete
+            // node stream, where throwing would hide the error that interrupted the stream.
+            if (wasDeferring && !_inDispose)
+            {
+                throw _context.WithLineInfo(new XamlObjectWriterException(
+                    SR.Format(SR.PropertyDoesNotTakeText, _context.CurrentProperty.Name, _context.CurrentType)));
             }
 
             // Error Checking

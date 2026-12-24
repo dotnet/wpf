@@ -3268,6 +3268,37 @@ namespace System.Windows.Controls
             return EndEdit(CommitEditCommand, CurrentCellContainer, editingUnit, exitEditingMode);
         }
 
+        /// <summary>
+        ///     Ends the add or edit in progress, because the collection view doesn't allow changes to its sorting or
+        ///     its new item placeholder meanwhile. The edit is canceled like IsReadOnly does it. Without a current
+        ///     cell, or when a handler refuses, it is ended directly on the view.
+        /// </summary>
+        private void EndRowTransaction()
+        {
+            if (!IsAddingNewItem && !IsEditingRowItem)
+            {
+                return;
+            }
+
+            CancelAnyEdit();
+
+            if (IsAddingNewItem)
+            {
+                EditableItems.CancelNew();
+            }
+            else if (IsEditingRowItem)
+            {
+                if (EditableItems.CanCancelEdit)
+                {
+                    EditableItems.CancelEdit();
+                }
+                else
+                {
+                    EditableItems.CommitEdit();
+                }
+            }
+        }
+
         private bool CommitAnyEdit()
         {
             if (IsAddingNewItem || IsEditingRowItem)
@@ -3739,6 +3770,13 @@ namespace System.Windows.Controls
 
             if (!isAddingNewItem)
             {
+                // The view doesn't allow the placeholder to change while a row is being added, for example when the
+                // DataGrid is disabled at that moment.
+                if (IsAddingNewItem && canUserAddRows != (editableItems.NewItemPlaceholderPosition != NewItemPlaceholderPosition.None))
+                {
+                    EndRowTransaction();
+                }
+
                 if (canUserAddRows)
                 {
                     // NewItemPlaceholderPosition isn't a DP but we want to default to AtEnd instead of None (can only be done
@@ -7536,6 +7574,8 @@ namespace System.Windows.Controls
         /// </summary>
         private void ClearSortDescriptionsOnItemsSourceChange()
         {
+            // The view doesn't allow the sorting to change during an add or edit.
+            EndRowTransaction();
             Items.SortDescriptions.Clear();
             _sortingStarted = false;
             List<int> groupingSortDescriptionIndices = GroupingSortDescriptionIndices;

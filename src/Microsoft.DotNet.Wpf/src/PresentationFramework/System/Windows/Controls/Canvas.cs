@@ -256,11 +256,20 @@ namespace System.Windows.Controls
         {
             Size childConstraint = new Size(Double.PositiveInfinity, Double.PositiveInfinity);
 
-            foreach (UIElement child in InternalChildren)
+            // Measuring a child can add or remove children, so go by index. InvalidateMeasure does nothing while this
+            // panel is measuring, so repeat when the count changed, to measure a child that was inserted before the
+            // current one. Children that are measured already return at once.
+            UIElementCollection children = InternalChildren;
+            int count;
+            do
             {
-                if (child == null) { continue; }
-                child.Measure(childConstraint);
+                count = children.Count;
+                for (int i = 0; i < children.Count; i++)
+                {
+                    children[i]?.Measure(childConstraint);
+                }
             }
+            while (children.Count != count);
 
             return new Size();
         }
@@ -279,8 +288,11 @@ namespace System.Windows.Controls
             //to the size of layout partition for a child.
             //Therefore, is Margin is 10 and Left is 20, the child's ink will start at 30.
 
-            foreach (UIElement child in InternalChildren)
+            // Arranging a child can add or remove children, so go by index.
+            UIElementCollection children = InternalChildren;
+            for (int i = 0; i < children.Count; i++)
             {
+                UIElement child = children[i];
                 if (child == null) { continue; }
 
                 double x = 0;

@@ -51,6 +51,11 @@ namespace System.Windows.Controls
         }
 
         /// <summary>
+        /// Changes when a child is added, removed or moved.
+        /// </summary>
+        internal uint Version => _visualChildren.Version;
+
+        /// <summary>
         /// Gets a value indicating whether access to the ICollection is synchronized (thread-safe).
         /// For more details, see <see cref="System.Windows.Media.VisualCollection" />
         /// </summary>

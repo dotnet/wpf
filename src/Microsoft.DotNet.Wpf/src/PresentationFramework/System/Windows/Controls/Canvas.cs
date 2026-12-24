@@ -257,19 +257,19 @@ namespace System.Windows.Controls
             Size childConstraint = new Size(Double.PositiveInfinity, Double.PositiveInfinity);
 
             // Measuring a child can add or remove children, so go by index. InvalidateMeasure does nothing while this
-            // panel is measuring, so repeat when the count changed, to measure a child that was inserted before the
-            // current one. Children that are measured already return at once.
+            // panel is measuring, so repeat when the children changed, to measure one that was inserted before the
+            // current one or replaced it. Children that are measured already return at once.
             UIElementCollection children = InternalChildren;
-            int count;
+            uint version;
             do
             {
-                count = children.Count;
+                version = children.Version;
                 for (int i = 0; i < children.Count; i++)
                 {
                     children[i]?.Measure(childConstraint);
                 }
             }
-            while (children.Count != count);
+            while (children.Version != version);
 
             return new Size();
         }

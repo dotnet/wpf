@@ -32,6 +32,29 @@ public sealed class PanelLayoutTests
     }
 
     [WpfFact]
+    public void Canvas_ChildReplacedDuringMeasure_IsMeasuredAndArranged()
+    {
+        LayoutElement added = new();
+        Canvas canvas = new();
+        canvas.Children.Add(new LayoutElement());
+        canvas.Children.Add(new LayoutElement
+        {
+            Measuring = () =>
+            {
+                canvas.Children.RemoveAt(0);
+                canvas.Children.Insert(0, added);
+            }
+        });
+
+        Layout(canvas);
+
+        // The arrange measures a child that was not measured, but without space for it.
+        Assert.Equal(1, added.MeasureCount);
+        Assert.Equal(new Size(10, 10), added.DesiredSize);
+        Assert.Equal(new Size(10, 10), added.RenderSize);
+    }
+
+    [WpfFact]
     public void Canvas_ChildRemovedDuringMeasure_DoesNotThrow()
     {
         LayoutElement last = new();

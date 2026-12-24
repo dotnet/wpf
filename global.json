@@ -29,8 +29,8 @@
     "runner": "Microsoft.Testing.Platform"
   },
   "msbuild-sdks": {
-    "Microsoft.DotNet.Arcade.Sdk": "12.0.0-beta.26618.118",
-    "Microsoft.DotNet.Helix.Sdk": "12.0.0-beta.26618.118",
+    "Microsoft.DotNet.Arcade.Sdk": "12.0.0-beta.26623.101",
+    "Microsoft.DotNet.Helix.Sdk": "12.0.0-beta.26623.101",
     "Microsoft.Build.NoTargets": "3.7.56"
   },
   "native-tools": {

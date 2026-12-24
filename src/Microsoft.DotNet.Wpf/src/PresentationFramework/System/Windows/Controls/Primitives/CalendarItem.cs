@@ -806,6 +806,16 @@ namespace System.Windows.Controls.Primitives
 
             FinishSelection((DateTime)b.DataContext);
             e.Handled = true;
+
+            // OnMouseUp isn't called for a handled event, so end the press here. Otherwise the calendar keeps the mouse
+            // and the next click elsewhere in the window is lost.
+            if (this.IsMouseCaptured)
+            {
+                this.ReleaseMouseCapture();
+            }
+
+            this._isMonthPressed = false;
+            this._isDayPressed = false;
         }
 
         private void FinishSelection(DateTime selectedDate)

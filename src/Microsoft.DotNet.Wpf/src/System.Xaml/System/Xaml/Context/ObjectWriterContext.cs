@@ -299,6 +299,17 @@ namespace MS.Internal.Xaml.Context
             {
                 // A markup extension's ProvideValue: its value goes to the member of the frame above.
                 frame = frame.Previous as ObjectWriterFrame;
+
+                if (frame?.Member == XamlLanguage.Items)
+                {
+                    return frame.XamlType?.ItemType;
+                }
+
+                // The constructor or method that takes an argument is not chosen yet.
+                if (frame?.Member == XamlLanguage.PositionalParameters || frame?.Member == XamlLanguage.Arguments)
+                {
+                    return null;
+                }
             }
 
             // No member: the value is the root, or the document is loaded already.

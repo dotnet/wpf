@@ -938,7 +938,7 @@ namespace System.Windows.Controls
 
                 if (newDate.HasValue)
                 {
-                    this.DisplayDate = newDate.Value;
+                    this.SetCurrentValueInternal(DisplayDateProperty, newDate.Value);
                     if (switchDisplayMode)
                     {
                         this.SetCurrentValueInternal(DisplayModeProperty, newMode);

@@ -386,7 +386,7 @@ namespace MS.Internal.Xaml
 
         public Type GetDestinationType()
         {
-            return _xamlContext.GetDestinationType().UnderlyingType;
+            return _xamlContext.GetDestinationType()?.UnderlyingType;
         }
 
         #endregion

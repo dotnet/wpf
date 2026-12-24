@@ -295,6 +295,17 @@ namespace MS.Internal.Xaml.Context
                 // Text/TypeConverter, we need to go up a frame
                 frame = frame.Previous as ObjectWriterFrame;
             }
+            else if (frame.Member is null)
+            {
+                // A markup extension's ProvideValue: its value goes to the member of the frame above.
+                frame = frame.Previous as ObjectWriterFrame;
+            }
+
+            // No member: the value is the root, or the document is loaded already.
+            if (frame?.Member is null)
+            {
+                return null;
+            }
 
             if (frame.Member == XamlLanguage.Initialization)
             {

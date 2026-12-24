@@ -1666,7 +1666,8 @@ namespace MS.Internal.Data
             string columnName = (pd != null) ? pd.Name :
                                 pi?.Name;
 
-            object arg = (columnName == "Item" && pi != null) ? _arySVS[Length - 1].args[0] : null;
+            // an indexer has arguments, an ordinary property with the name "Item" has none
+            object arg = (columnName == "Item" && pi != null) ? _arySVS[Length - 1].args?[0] : null;
 
             return SystemDataHelper.DetermineWhetherDBNullIsValid(item, columnName, arg);
         }

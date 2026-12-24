@@ -1,6 +1,9 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Input;
 using System.Windows.Threading;
 
@@ -38,6 +41,7 @@ public sealed class ContextMenuTests
     {
         using MenuHost host = new();
 
+        host.MoveMouseOutsideMenu();
         host.MouseDown(button);
 
         Assert.False(host.Menu.IsOpen);
@@ -59,83 +63,201 @@ public sealed class ContextMenuTests
         Assert.True(host.Menu.IsOpen);
     }
 
+    [WpfFact]
+    public void EnabledWhileOpen_ClickSubmenuItem_RaisesClick()
+    {
+        using MenuHost host = new(activate: true);
+        host.EnableAndOpenSubmenu();
+        int clicks = 0;
+        host.SubmenuItem.Click += (_, _) => clicks++;
+
+        host.MoveMouseTo(host.SubmenuItem);
+        host.MouseDown(MouseButton.Left);
+        Assert.True(host.Menu.IsOpen);
+        host.MouseUp(MouseButton.Left);
+
+        Assert.Equal(1, clicks);
+        Assert.False(host.Menu.IsOpen);
+    }
+
+    [WpfFact]
+    public void EnabledWhileOpen_Escape_ClosesOneLevel()
+    {
+        using MenuHost host = new(activate: true);
+        host.EnableAndOpenSubmenu();
+
+        host.Press(Key.Escape);
+        Assert.False(host.Item.IsSubmenuOpen);
+        Assert.True(host.Menu.IsOpen);
+
+        host.Press(Key.Escape);
+        Assert.False(host.Menu.IsOpen);
+    }
+
+    [WpfFact]
+    public void EnabledWhileOpen_MouseNotMovedOverMenu_MouseDownOutsideClosesMenu()
+    {
+        using MenuHost host = new();
+        host.MoveMouseOutsideMenu();
+        host.Menu.IsEnabled = true;
+
+        host.MouseDown(MouseButton.Left);
+
+        Assert.False(host.Menu.IsOpen);
+    }
+
     private sealed class MenuHost : IDisposable
     {
         private readonly Window _window;
         private readonly Button _button = new();
+        private readonly NativePoint _initialMousePosition;
 
-        public MenuHost()
+        public MenuHost(bool activate = false)
         {
-            // Open the menu away from the mouse, wherever that is, so that a mouse event is always outside it
+            GetCursorPos(out _initialMousePosition);
+
+            SubmenuItem = new MenuItem { Width = 100, Height = 20 };
+            Item = new MenuItem { Width = 100, Height = 20 };
+            Item.Items.Add(SubmenuItem);
             Menu = new ContextMenu
             {
                 IsEnabled = false,
                 PlacementTarget = _button,
-                Placement = Primitives.PlacementMode.MousePoint,
-                HorizontalOffset = 50,
-                VerticalOffset = 50
+                Placement = Primitives.PlacementMode.Bottom
             };
-            Menu.Items.Add(new MenuItem { Width = 100, Height = 20 });
+            Menu.Items.Add(Item);
 
-            // The menu closes when the application is deactivated, so don't activate it
+            // The menu closes when the application is deactivated, so only activate it for the tests that need the focus
             _window = new Window
             {
                 Content = _button,
+                Left = 50,
+                Top = 50,
                 Width = 300,
                 Height = 200,
-                ShowActivated = false,
-                ShowInTaskbar = false
+                ShowActivated = activate,
+                ShowInTaskbar = false,
+                Topmost = true
             };
             _window.Show();
+            if (activate)
+            {
+                Assert.True(_window.Activate());
+                _button.Focus();
+            }
+
             Open();
         }
 
         public ContextMenu Menu { get; }
+
+        public MenuItem Item { get; }
+
+        public MenuItem SubmenuItem { get; }
 
         public void Open()
         {
             Menu.IsOpen = true;
 
             // The popup raises Opened asynchronously
-            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            DoEvents();
             Assert.True(Menu.IsOpen);
         }
 
-        /// <summary>Sends a key through the input manager and returns true if it did not reach the application.</summary>
-        public bool Press(Key key)
+        /// <summary>Enables the open menu, moves the mouse over it so that it enters menu mode, and opens its submenu.</summary>
+        public void EnableAndOpenSubmenu()
         {
-            KeyEventArgs e = new(Keyboard.PrimaryDevice, PresentationSource.FromVisual(_window), Environment.TickCount, key)
-            {
-                RoutedEvent = Keyboard.PreviewKeyDownEvent
-            };
+            MoveMouseOutsideMenu();
+            Menu.IsEnabled = true;
+            MoveMouseTo(Item);
+            WaitFor(() => Menu.IsMouseCaptureWithin);
 
-            bool received = false;
-            ProcessInputEventHandler postProcess = (_, args) => received |= args.StagingItem.Input == e;
-            InputManager.Current.PostProcessInput += postProcess;
-            try
-            {
-                InputManager.Current.ProcessInput(e);
-            }
-            finally
-            {
-                InputManager.Current.PostProcessInput -= postProcess;
-            }
-
-            return !received;
+            Item.IsSubmenuOpen = true;
+            DoEvents();
+            Assert.True(SubmenuItem.IsVisible);
         }
 
-        public void MouseDown(MouseButton button)
+        public void MoveMouseTo(FrameworkElement element)
+        {
+            MoveMouse(element.PointToScreen(new Point(element.ActualWidth / 2, element.ActualHeight / 2)));
+            WaitFor(() => element.IsMouseOver);
+        }
+
+        /// <summary>Moves the mouse over the window, above the menu that is below the button.</summary>
+        public void MoveMouseOutsideMenu()
+        {
+            MoveMouse(_button.PointToScreen(new Point(5, 5)));
+            WaitFor(() => !Menu.IsMouseOver);
+        }
+
+        private static void MoveMouse(Point point)
+        {
+            Assert.True(SetCursorPos((int)point.X, (int)point.Y));
+            DoEvents();
+        }
+
+        /// <summary>Processes messages until the condition is true: Windows delivers a mouse move with a delay.</summary>
+        private static void WaitFor(Func<bool> condition)
+        {
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            while (!condition() && stopwatch.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                Thread.Sleep(10);
+                DoEvents();
+            }
+
+            Assert.True(condition());
+        }
+
+        private static void DoEvents() =>
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+        /// <summary>Sends a key through the input manager and returns true if it was handled.</summary>
+        public bool Press(Key key)
+        {
+            bool handled = InputManager.Current.ProcessInput(
+                new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(_window), Environment.TickCount, key)
+                {
+                    RoutedEvent = Keyboard.PreviewKeyDownEvent
+                });
+            DoEvents();
+
+            return handled;
+        }
+
+        public void MouseDown(MouseButton button) => SendMouseButton(button, Mouse.PreviewMouseDownEvent);
+
+        public void MouseUp(MouseButton button) => SendMouseButton(button, Mouse.PreviewMouseUpEvent);
+
+        private static void SendMouseButton(MouseButton button, RoutedEvent routedEvent)
         {
             InputManager.Current.ProcessInput(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, button)
             {
-                RoutedEvent = Mouse.PreviewMouseDownEvent
+                RoutedEvent = routedEvent
             });
+            DoEvents();
         }
 
         public void Dispose()
         {
             Menu.IsOpen = false;
             _window.Close();
+            SetCursorPos(_initialMousePosition.X, _initialMousePosition.Y);
         }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativePoint
+        {
+            public int X;
+            public int Y;
+        }
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetCursorPos(out NativePoint point);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetCursorPos(int x, int y);
     }
 }

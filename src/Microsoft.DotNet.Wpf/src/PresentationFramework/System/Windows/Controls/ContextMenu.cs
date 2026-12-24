@@ -562,11 +562,18 @@ namespace System.Windows.Controls
 
         private void OnPreProcessInputWhileDisabled(object sender, PreProcessInputEventArgs e)
         {
+            if (IsMenuMode)
+            {
+                // The menu was enabled while it was open and handles its input itself.
+                return;
+            }
+
             InputEventArgs input = e.StagingItem.Input;
             if (input is KeyEventArgs { Key: Key.Escape } && input.RoutedEvent == Keyboard.PreviewKeyDownEvent)
             {
-                // Escape only closes the menu, as it does when the menu is enabled.
-                e.Cancel();
+                // Escape only closes the menu, as it does when the menu is enabled. The key must be handled, not canceled:
+                // the window procedure would treat a canceled key as one that nobody handled.
+                input.Handled = true;
                 SetCurrentValueInternal(IsOpenProperty, BooleanBoxes.FalseBox);
             }
             else if (input is MouseButtonEventArgs button && input.RoutedEvent == Mouse.PreviewMouseDownEvent &&

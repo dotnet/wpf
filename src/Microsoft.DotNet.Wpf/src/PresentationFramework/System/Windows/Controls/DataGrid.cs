@@ -3280,7 +3280,19 @@ namespace System.Windows.Controls
                 return;
             }
 
-            CancelAnyEdit();
+            // A handler of the edit events can change the ItemsSource again. Don't raise the events again then.
+            if (!_isEndingRowTransaction)
+            {
+                _isEndingRowTransaction = true;
+                try
+                {
+                    CancelAnyEdit();
+                }
+                finally
+                {
+                    _isEndingRowTransaction = false;
+                }
+            }
 
             if (IsAddingNewItem)
             {
@@ -3298,6 +3310,9 @@ namespace System.Windows.Controls
                 }
             }
         }
+
+        // EndRowTransaction is canceling the edit
+        private bool _isEndingRowTransaction;
 
         private bool CommitAnyEdit()
         {
@@ -7574,8 +7589,13 @@ namespace System.Windows.Controls
         /// </summary>
         private void ClearSortDescriptionsOnItemsSourceChange()
         {
-            // The view doesn't allow the sorting to change during an add or edit.
-            EndRowTransaction();
+            // The view doesn't allow the sorting to change during an add or edit. Without sorting, the edit goes on: a
+            // handler of its events may be loading the items again.
+            if (Items.SortDescriptions.Count > 0)
+            {
+                EndRowTransaction();
+            }
+
             Items.SortDescriptions.Clear();
             _sortingStarted = false;
             List<int> groupingSortDescriptionIndices = GroupingSortDescriptionIndices;

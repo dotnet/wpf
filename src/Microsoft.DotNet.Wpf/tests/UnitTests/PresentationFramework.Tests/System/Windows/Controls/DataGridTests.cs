@@ -39,6 +39,61 @@ public sealed class DataGridTests
         Assert.False(((IEditableCollectionView)CollectionViewSource.GetDefaultView(people)).IsEditingItem);
     }
 
+    [WpfTheory]
+    [InlineData(true, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, false, false)]
+    public void ItemsSource_ChangeInEditEndingHandler_ShowsNewItems(bool rowEvent, bool onlyOnCommit, bool sorted)
+    {
+        ObservableCollection<Person> people = [new("b"), new("a")];
+        using HwndSource window = Show(people, out DataGrid grid);
+        if (sorted)
+        {
+            grid.Items.SortDescriptions.Add(new SortDescription(nameof(Person.Name), ListSortDirection.Ascending));
+            grid.UpdateLayout();
+        }
+
+        Person other = new("c");
+        int callCount = 0;
+        if (rowEvent)
+        {
+            grid.RowEditEnding += (_, e) => Load(e.EditAction);
+        }
+        else
+        {
+            grid.CellEditEnding += (_, e) => Load(e.EditAction);
+        }
+
+        BeginEdit(grid, people[0]);
+        ((TextBox)grid.Columns[0].GetCellContent(people[0])).Text = "typed";
+        grid.CommitEdit(DataGridEditingUnit.Row, exitEditingMode: true);
+
+        Assert.Same(other, grid.Items[0]);
+        Assert.Empty(grid.Items.SortDescriptions);
+        if (!sorted)
+        {
+            // Nothing has to end the edit here, so it goes on: the row is committed after its event. In the event of the
+            // cell, its value is not in the item yet, and the cell is gone with the previous items.
+            Assert.Equal(1, callCount);
+            Assert.Equal(rowEvent ? "typed" : "b", people[0].Name);
+        }
+
+        void Load(DataGridEditAction action)
+        {
+            // Ending the edit must not raise the event for the same edit without end.
+            Assert.True(++callCount < 10);
+            if (!onlyOnCommit || action == DataGridEditAction.Commit)
+            {
+                grid.ItemsSource = new ObservableCollection<Person> { other };
+            }
+        }
+    }
+
     [WpfFact]
     public void IsEnabled_FalseWhileRowIsAdded_CancelsNewRow()
     {

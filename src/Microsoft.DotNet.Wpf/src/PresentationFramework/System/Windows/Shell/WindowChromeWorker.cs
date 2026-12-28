@@ -1472,7 +1472,7 @@ namespace Microsoft.Windows.Shell
 
             _UpdateCaptionForeground();
             _captionAdorner?.InvalidateVisual();
-            _UpdateDwmAttributes(WindowChromeDwmAttributes.CaptionTheme | WindowChromeDwmAttributes.Backdrop);
+            _UpdateDwmAttributes(WindowChromeDwmAttributes.CaptionColor | WindowChromeDwmAttributes.CaptionTextColor | WindowChromeDwmAttributes.CaptionTheme | WindowChromeDwmAttributes.Backdrop);
 
             // Every mode whose client is inset from the window rect needs the fresh frame: ExtendedClientArea by
             // construction, Custom as soon as NonClientFrameEdges keeps some frame edges (without the repaint the
@@ -2056,15 +2056,15 @@ namespace Microsoft.Windows.Shell
 
             Color color;
 
-            if (_chromeInfo.CaptionTextColor.HasValue && Utility.IsOSWindows11OrNewer)
+            if (!Utility.IsOSWindows10OrNewer || SystemParameters.HighContrast)
+            {
+                // CaptionTextColor is not applied in high contrast.
+                color = _isActive ? SystemColors.ActiveCaptionTextColor : SystemColors.InactiveCaptionTextColor;
+            }
+            else if (_chromeInfo.CaptionTextColor.HasValue && Utility.IsOSWindows11OrNewer)
             {
                 color = _chromeInfo.CaptionTextColor.Value;
                 color.A = 0xFF;
-            }
-            else if (!Utility.IsOSWindows10OrNewer || SystemParameters.HighContrast)
-            {
-                // Classic themes and high contrast: the system colors are authoritative.
-                color = _isActive ? SystemColors.ActiveCaptionTextColor : SystemColors.InactiveCaptionTextColor;
             }
             else
             {
@@ -2415,17 +2415,21 @@ namespace Microsoft.Windows.Shell
                 return;
             }
 
+            // The caption colors are not applied in high contrast, so the title stays readable.
+            bool highContrast = SystemParameters.HighContrast;
+
             if ((which & WindowChromeDwmAttributes.CaptionColor) != 0)
             {
                 bool allowNone;
-                Color? captionColor = ResolveCaptionColor(_chromeInfo?.CaptionColor, _isBackdropApplied, out allowNone);
+                Color? captionColor = ResolveCaptionColor(highContrast ? null : _chromeInfo?.CaptionColor, _isBackdropApplied, out allowNone);
                 _UpdateColorAttribute(captionColor, ref _appliedCaptionColor, allowNone, NativeMethods.DwmSetWindowAttributeCaptionColor);
                 _UpdateCaptionForeground();
             }
 
             if ((which & WindowChromeDwmAttributes.CaptionTextColor) != 0)
             {
-                _UpdateColorAttribute(_chromeInfo?.CaptionTextColor, ref _appliedTextColor, false, NativeMethods.DwmSetWindowAttributeTextColor);
+                Color? textColor = highContrast ? null : _chromeInfo?.CaptionTextColor;
+                _UpdateColorAttribute(textColor, ref _appliedTextColor, false, NativeMethods.DwmSetWindowAttributeTextColor);
                 _UpdateCaptionForeground();
             }
 

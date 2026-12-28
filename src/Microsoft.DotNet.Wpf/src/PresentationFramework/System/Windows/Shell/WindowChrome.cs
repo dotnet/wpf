@@ -696,7 +696,7 @@ namespace Microsoft.Windows.Shell
         /// asks the system not to paint the caption at all while a backdrop (see <see cref="BackdropType"/>) is
         /// applied, so that the backdrop shows through the whole title bar even when the system is set to
         /// color title bars; without a backdrop a transparent color is treated like <c>null</c>.  Any other
-        /// alpha value is ignored.  Requires Windows 11; ignored on earlier versions.
+        /// alpha value is ignored.  Requires Windows 11; ignored on earlier versions and in high contrast.
         /// </summary>
         // DWMWA_CAPTION_COLOR; transparent over a backdrop maps to DWMWA_COLOR_NONE.
         public Color? CaptionColor
@@ -715,7 +715,7 @@ namespace Microsoft.Windows.Shell
 
         /// <summary>
         /// Color of the system caption text.  <c>null</c> restores the system default.  The alpha channel is ignored.
-        /// Requires Windows 11; ignored on earlier versions.
+        /// Requires Windows 11; ignored on earlier versions and in high contrast.
         /// </summary>
         // DWMWA_TEXT_COLOR.
         public Color? CaptionTextColor

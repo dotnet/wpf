@@ -9,6 +9,7 @@ namespace MS.Internal.Ink;
 public sealed class BezierTests
 {
     private const double Tolerance = 1e-6;
+    private const double MiddleSampleTolerance = 0.01;
 
     [Fact]
     public void GetBezierStylusPoints_ArcWithCloseSamples_StaysOnArc()
@@ -74,8 +75,77 @@ public sealed class BezierTests
         }
 
         Assert.True(
-            minDistance2 <= 0.25 * 0.25,
+            minDistance2 <= MiddleSampleTolerance * MiddleSampleTolerance,
             $"Curve misses the middle sample by {Math.Sqrt(minDistance2)} DIP (t = {t}).");
+    }
+
+    [Theory]
+    [InlineData(0.09, false)]
+    [InlineData(0.11, true)]
+    public void ConstructBezierState_ThreePointParabola_MatchesGainBound(double t, bool curved)
+    {
+        const double chord = 100;
+        var input = new StylusPointCollection
+        {
+            new StylusPoint(0, 0),
+            new StylusPoint(chord * t, 0),
+            new StylusPoint(chord * t, chord * (1 - t))
+        };
+
+        var bezier = new Bezier();
+        Assert.True(bezier.ConstructBezierState(input, 0));
+
+        var flattened = bezier.Flatten(1e-4);
+        if (curved)
+        {
+            Assert.True(flattened.Count > 3, $"Curve collapsed to lines (t = {t}).");
+        }
+        else
+        {
+            Assert.Equal(3, flattened.Count);
+        }
+
+        double minDistance2 = double.MaxValue;
+        foreach (var point in flattened)
+        {
+            double dx = point.X - chord * t;
+            double dy = point.Y;
+            minDistance2 = Math.Min(minDistance2, dx * dx + dy * dy);
+        }
+
+        Assert.True(
+            minDistance2 <= MiddleSampleTolerance * MiddleSampleTolerance,
+            $"Curve misses the middle sample by {Math.Sqrt(minDistance2)} DIP (t = {t}).");
+    }
+
+    [Fact]
+    public void ConstructBezierState_CuspBoundedTriplet_PassesMiddleSample()
+    {
+        double height = 50 * Math.Sqrt(3);
+        var input = new StylusPointCollection
+        {
+            new StylusPoint(0, 0),
+            new StylusPoint(100, 0),
+            new StylusPoint(150, height),
+            new StylusPoint(50, height),
+            new StylusPoint(-50, height),
+            new StylusPoint(-150, height)
+        };
+
+        var bezier = new Bezier();
+        Assert.True(bezier.ConstructBezierState(input, 0));
+
+        double minDistance2 = double.MaxValue;
+        foreach (var point in bezier.Flatten(1e-4))
+        {
+            double dx = point.X - 100;
+            double dy = point.Y;
+            minDistance2 = Math.Min(minDistance2, dx * dx + dy * dy);
+        }
+
+        Assert.True(
+            minDistance2 <= MiddleSampleTolerance * MiddleSampleTolerance,
+            $"Curve misses the cusp-bounded middle sample by {Math.Sqrt(minDistance2)} DIP.");
     }
 
     private static void ValidateArc(double width, params int[] closeSamples)

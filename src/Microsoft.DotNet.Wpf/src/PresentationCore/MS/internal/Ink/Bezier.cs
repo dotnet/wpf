@@ -260,8 +260,9 @@ namespace MS.Internal.Ink
 
             // Both cubic control points scale P's offset from the endpoint
             // chord by 1/(3*s*t). With highly uneven sample spacing that can
-            // turn a tiny offset into a large hook. Limit that gain and keep
-            // the measured corner, including when this is a tail.
+            // turn a small offset into a large hook. Limit the gain to 4,
+            // which bounds the curve to 3 times P's chord offset, and keep
+            // the measured corner as two straight segments instead.
             const double maxNormalGain = 4.0;
             if (3 * s * t * maxNormalGain < 1)
             {

@@ -85,51 +85,25 @@ namespace MS.Internal.Ink
             if (rError < 1.0)
                 rError = 1.0f;
 
+            // Several nearby samples can share a successor. Inferring reverse links
+            // from the forward search then leaves some predecessors at index zero.
+            // Find both neighbors independently. Chord lengths are nondecreasing,
+            // so neither cursor needs to move backwards. Clamp to the endpoints
+            // when the remaining distance is shorter than the tangent span.
+            int previous = 0;
+            int next = 0;
             for (int i = 0; i < count; ++i)
             {
-                // Find a StylusPoint at distance-_span forward
-                for (int j = i + 1; j < count; j++)
-                {
-                    if (_nodes[j] - _nodes[i] >= rError)
-                    {
-                        CDataPoint cdp = _points[i];
-                        cdp.TanNext = j;
-                        _points[i] = cdp;
+                while (previous + 1 < i && _nodes[i] - _nodes[previous + 1] >= rError)
+                    ++previous;
 
-                        CDataPoint cdp2 = _points[j];
-                        cdp2.TanPrev = i;
-                        _points[j] = cdp2;
-                        break;
-                    }
-                }
+                while (next < count - 1 && _nodes[next] - _nodes[i] < rError)
+                    ++next;
 
-                if (0 > _points[i].TanPrev)
-                {
-                    for (int j = i - 1; 0 <= j; --j)
-                    {
-                        if (_nodes[i] - _nodes[j] >= rError)
-                        {
-                            CDataPoint cdp = _points[i];
-                            cdp.TanPrev = j;
-                            _points[i] = cdp;
-                            break;
-                        }
-                    }
-                }
-
-                if (0 > _points[i].TanNext)
-                {
-                    CDataPoint cdp = _points[i];
-                    cdp.TanNext = count - 1;
-                    _points[i] = cdp;
-                }
-
-                if (0 > _points[i].TanPrev)
-                {
-                    CDataPoint cdp = _points[i];
-                    cdp.TanPrev = 0;
-                    _points[i] = cdp;
-                }
+                CDataPoint point = _points[i];
+                point.TanPrev = previous;
+                point.TanNext = next;
+                _points[i] = point;
             }
         }
 

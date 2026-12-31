@@ -2219,6 +2219,31 @@ CDisplaySet::EnsureSwRastIsRegistered() const
         if (m_hrSwRastRegistered == WGXERR_NOTINITIALIZED)
         {
             m_hrSwRastRegistered = CD3DModuleLoader::RegisterSoftwareDevice(m_pID3D);
+
+            // Fix for https://github.com/dotnet/wpf/issues/10192
+            //
+            // On Windows 11 machines that use D3D9On12, IDirect3D9::RegisterSoftwareDevice can return
+            // E_OUTOFMEMORY after the computer resumes from sleep, even though the process is not low
+            // on memory. E_OUTOFMEMORY is not among the documented return values of that method
+            // (D3DERR_INVALIDCALL and D3DERR_OUTOFVIDEOMEMORY are).
+            // 
+            // It seems that this happens only if this method is called before the display device is initialized.
+            // If the code call is delayed (for example by putting a breakpoint before the call),
+            // then no E_OUTOFMEMORY is returned.
+            //
+            // If E_OUTOFMEMORY error was returned to the caller as is, it would propagate out of the render pass,
+            // mark the composition partition as failed and crash the application with an
+            // OutOfMemoryException thrown from System.Windows.Media.Composition.DUCE.Channel.SyncFlush.
+            //
+            // Treat this failure as an invalid display state instead. The render targets are then
+            // released and recreated on the next frame.
+            //
+            // Only the result of this registration call is changed, so out-of-memory errors that
+            // come from other parts of the application or of WPF are not affected by this change.
+            if (m_hrSwRastRegistered == E_OUTOFMEMORY)
+            {
+                m_hrSwRastRegistered = WGXERR_DISPLAYSTATEINVALID;
+            }
         }
     }
 

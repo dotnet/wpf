@@ -204,9 +204,12 @@ namespace System.Windows.Controls.Primitives
 
             childBounds.X += childBounds.Width * FirstColumn;
 
-            // Arrange and Position each child to the same cell size
-            foreach (UIElement child in InternalChildren)
+            // Arrange and Position each child to the same cell size.
+            // Arranging a child can add or remove children, so go by index.
+            UIElementCollection children = InternalChildren;
+            for (int i = 0; i < children.Count; i++)
             {
+                UIElement child = children[i];
                 child.Arrange(childBounds);
 
                 // only advance to the next grid cell if the child was not collapsed

@@ -562,7 +562,7 @@ namespace System.Windows.Media
             }
         }
 
-        private uint Version
+        internal uint Version
         {
             get
             {

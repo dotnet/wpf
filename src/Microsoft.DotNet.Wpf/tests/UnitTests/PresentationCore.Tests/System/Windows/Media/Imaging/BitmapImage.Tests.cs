@@ -1,6 +1,8 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Windows.Markup;
+
 namespace System.Windows.Media.Imaging;
 
 public sealed class BitmapImageTests
@@ -53,6 +55,84 @@ public sealed class BitmapImageTests
         // It is 1x1 at 120 DPI
         Assert.Equal(1, image.PixelWidth);
         Assert.Equal(1, image.PixelHeight);
+    }
+
+    [WpfTheory]
+    [InlineData(BitmapCacheOption.Default, BitmapCreateOptions.None)]
+    [InlineData(BitmapCacheOption.OnLoad, BitmapCreateOptions.None)]
+    [InlineData(BitmapCacheOption.Default, BitmapCreateOptions.IgnoreImageCache)]
+    [InlineData(BitmapCacheOption.OnLoad, BitmapCreateOptions.IgnoreImageCache)]
+    public void Initialization_StreamSource_WithBaseUri_Succeeds(BitmapCacheOption cacheOption, BitmapCreateOptions createOptions)
+    {
+        using MemoryStream stream = new(s_png120DPI1x1);
+        BitmapImage image = new BitmapImage();
+
+        // The XAML loader sets the base URI of the XAML file
+        ((IUriContext)image).BaseUri = new Uri("pack://application:,,,/Test.xaml");
+
+        image.BeginInit();
+
+        image.CacheOption = cacheOption;
+        image.CreateOptions = createOptions;
+        image.StreamSource = stream;
+
+        image.EndInit();
+
+        // Check sources
+        Assert.Null(image.UriSource);
+        Assert.Same(stream, image.StreamSource);
+
+        // It is 1x1 at 120 DPI
+        Assert.Equal(1, image.PixelWidth);
+        Assert.Equal(1, image.PixelHeight);
+    }
+
+    [WpfFact]
+    public void Initialization_StreamSource_IgnoreImageCache_Succeeds()
+    {
+        using MemoryStream stream = new(s_png120DPI1x1);
+        BitmapImage image = new BitmapImage();
+
+        image.BeginInit();
+
+        image.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+        image.StreamSource = stream;
+
+        image.EndInit();
+
+        Assert.Equal(1, image.PixelWidth);
+        Assert.Equal(1, image.PixelHeight);
+    }
+
+    [WpfFact]
+    public void Initialization_UriSource_RelativeToBaseUri_Succeeds()
+    {
+        string tempFile = Path.GetTempFileName();
+
+        try
+        {
+            File.WriteAllBytes(tempFile, s_png120DPI1x1);
+
+            BitmapImage image = new BitmapImage();
+            ((IUriContext)image).BaseUri = new Uri(Path.Combine(Path.GetDirectoryName(tempFile)!, "Test.xaml"));
+
+            // InitializeInit (with OnLoad, so the file handle is closed)
+
+            image.BeginInit();
+
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+            image.UriSource = new Uri(Path.GetFileName(tempFile), UriKind.Relative);
+
+            image.EndInit();
+
+            Assert.Equal(1, image.PixelWidth);
+            Assert.Equal(1, image.PixelHeight);
+        }
+        finally
+        {
+            File.Delete(tempFile);
+        }
     }
 
     [WpfFact]

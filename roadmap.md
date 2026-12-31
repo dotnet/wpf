@@ -31,7 +31,7 @@ Enhancing the performance of WPF apps both in terms of reduced memory usage, imp
 
 # Open Issues / PRs
 
-The current backlog of issues and PRs in WPF stands in higher numbers and we intend to reduce this by addressing high priority issues and impactful PRs which improve the quality of the product and encourages community involvement. Similar to previous effort where we asked community to [help us prioritize issues and PRs](https://github.com/dotnet/wpf/discussions/6556). We intend to continue such initative and seek input on prioritization of issues/PRs from community.
+The current backlog of issues and PRs in WPF stands in higher numbers and we intend to reduce this by addressing high priority issues and impactful PRs which improve the quality of the product and encourages community involvement. Similar to previous effort where we asked community to [help us prioritize issues and PRs](https://github.com/dotnet/wpf/discussions/6556). We intend to continue such initiative and seek input on prioritization of issues/PRs from community.
 
 | Goal | Description | Rationale |
 | ------------- |:--------------|:-------------|

@@ -1415,7 +1415,7 @@ namespace System.Windows
             set;
         }
 
-        internal class ServiceProviderWrapper : ITypeDescriptorContext, IXamlTypeResolver, IXamlNamespaceResolver, IProvideValueTarget
+        internal class ServiceProviderWrapper : ITypeDescriptorContext, IXamlTypeResolver, IXamlNamespaceResolver, IProvideValueTarget, IDestinationTypeProvider
         {
             private IServiceProvider _services;
             internal StackOfFrames Frames { get; set; }
@@ -1438,6 +1438,11 @@ namespace System.Windows
                 }
                 else if (serviceType == typeof(IProvideValueTarget))
                 {
+                    return this;
+                }
+                else if (serviceType == typeof(IDestinationTypeProvider))
+                {
+                    // The outer context is at the property that holds the template.
                     return this;
                 }
                 else
@@ -1523,6 +1528,8 @@ namespace System.Windows
             }
             Object IProvideValueTarget.TargetObject { get { return _targetObject; } }
             Object IProvideValueTarget.TargetProperty { get { return _targetProperty; } }
+
+            Type IDestinationTypeProvider.GetDestinationType() => (_targetProperty as DependencyProperty)?.PropertyType;
         }
     }
 

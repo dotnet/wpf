@@ -258,10 +258,16 @@ namespace MS.Internal.Ink
             double t = (data.Node(from + 1) - data.Node(from)) / (data.Node(from + 2) - data.Node(from));
             double s = 1 - t;
 
-            if (t < .001 || s < .001)
+            // Both cubic control points scale P's offset from the endpoint
+            // chord by 1/(3*s*t). With highly uneven sample spacing that can
+            // turn a small offset into a large hook. Limit the gain to 4,
+            // which bounds the curve to 3 times P's chord offset, and keep
+            // the measured corner as two straight segments instead.
+            const double maxNormalGain = 4.0;
+            if (3 * s * t * maxNormalGain < 1)
             {
-                // A straight line will be a better approximation
-                AddLine(data, from, from + 2);
+                AddLine(data, from, from + 1);
+                AddLine(data, from + 1, from + 2);
                 return;
             }
 
@@ -269,7 +275,7 @@ namespace MS.Internal.Ink
             double ss = 1 / s;
             const double third = 1.0d / 3.0d;
             Vector P = (tt * ss) * data.XY(from + 1);
-            Vector B = third * (P + (1 - s * tt) * data.XY(from) - (t * ss) * data.XY(from + 1));
+            Vector B = third * (P + (1 - s * tt) * data.XY(from) - (t * ss) * data.XY(from + 2));
 
             AddBezierPoint(B);
             B = third * (P - (s * tt) * data.XY(from) + (1 - t * ss) * data.XY(from + 2));

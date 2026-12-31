@@ -514,6 +514,7 @@ namespace System.Windows.Controls
                 CurrentSelection = null;
             }
             IsMenuMode = true;
+            WatchInputToClose(IsOpen && !IsMenuMode && !IsEnabled);
 
             // When we open, if the Left or Right buttons are pressed, MenuBase should not
             // dismiss when it sees the up for those buttons.
@@ -539,8 +540,53 @@ namespace System.Windows.Controls
             OnClosed(new RoutedEventArgs(ClosedEvent, this));
         }
 
+        /// <summary>
+        ///     A disabled menu gets neither the mouse capture nor the focus, so it never enters the menu mode that
+        ///     closes it. It watches the input of the application instead, to close at a click outside it or Escape.
+        /// </summary>
+        private void WatchInputToClose(bool watch)
+        {
+            if (watch != _watchesInputToClose)
+            {
+                _watchesInputToClose = watch;
+                if (watch)
+                {
+                    InputManager.UnsecureCurrent.PreProcessInput += new PreProcessInputEventHandler(OnPreProcessInputWhileDisabled);
+                }
+                else
+                {
+                    InputManager.UnsecureCurrent.PreProcessInput -= new PreProcessInputEventHandler(OnPreProcessInputWhileDisabled);
+                }
+            }
+        }
+
+        private void OnPreProcessInputWhileDisabled(object sender, PreProcessInputEventArgs e)
+        {
+            if (IsMenuMode)
+            {
+                // The menu was enabled while it was open and handles its input itself.
+                return;
+            }
+
+            InputEventArgs input = e.StagingItem.Input;
+            if (input is KeyEventArgs { Key: Key.Escape } && input.RoutedEvent == Keyboard.PreviewKeyDownEvent)
+            {
+                // Escape only closes the menu, as it does when the menu is enabled. The key must be handled, not canceled:
+                // the window procedure would treat a canceled key as one that nobody handled.
+                input.Handled = true;
+                SetCurrentValueInternal(IsOpenProperty, BooleanBoxes.FalseBox);
+            }
+            else if (input is MouseButtonEventArgs button && input.RoutedEvent == Mouse.PreviewMouseDownEvent &&
+                !new Rect(RenderSize).Contains(button.GetPosition(this)))
+            {
+                SetCurrentValueInternal(IsOpenProperty, BooleanBoxes.FalseBox);
+            }
+        }
+
         private void ClosingMenu()
         {
+            WatchInputToClose(false);
+
             if (_parentPopup != null)
             {
                 _parentPopup.Unloaded -= new RoutedEventHandler(OnPopupUnloaded);
@@ -695,6 +741,7 @@ namespace System.Windows.Controls
 
         private Popup _parentPopup;
         private WeakReference<IInputElement> _weakRefToPreviousFocus; // Keep the previously focused element before CM to open
+        private bool _watchesInputToClose; // True while the menu is open and disabled, see WatchInputToClose
 
         #endregion
 

@@ -156,25 +156,25 @@
     </Dependency>
   </ProductDependencies>
   <ToolsetDependencies>
-    <Dependency Name="Microsoft.DotNet.Arcade.Sdk" Version="8.0.0-beta.26574.4">
+    <Dependency Name="Microsoft.DotNet.Arcade.Sdk" Version="8.0.0-beta.26618.1">
       <Uri>https://github.com/dotnet/arcade</Uri>
-      <Sha>5a85ac3c5c2908812f55f6e26a89f41ef9979d02</Sha>
+      <Sha>2bf627cc6c96549d287a6b67b6909fd8a83b1ec8</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.CodeAnalysis" Version="8.0.0-beta.26574.4">
+    <Dependency Name="Microsoft.DotNet.CodeAnalysis" Version="8.0.0-beta.26618.1">
       <Uri>https://github.com/dotnet/arcade</Uri>
-      <Sha>5a85ac3c5c2908812f55f6e26a89f41ef9979d02</Sha>
+      <Sha>2bf627cc6c96549d287a6b67b6909fd8a83b1ec8</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.Helix.Sdk" Version="8.0.0-beta.26574.4">
+    <Dependency Name="Microsoft.DotNet.Helix.Sdk" Version="8.0.0-beta.26618.1">
       <Uri>https://github.com/dotnet/arcade</Uri>
-      <Sha>5a85ac3c5c2908812f55f6e26a89f41ef9979d02</Sha>
+      <Sha>2bf627cc6c96549d287a6b67b6909fd8a83b1ec8</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.ApiCompat" Version="8.0.0-beta.26574.4">
+    <Dependency Name="Microsoft.DotNet.ApiCompat" Version="8.0.0-beta.26618.1">
       <Uri>https://github.com/dotnet/arcade</Uri>
-      <Sha>5a85ac3c5c2908812f55f6e26a89f41ef9979d02</Sha>
+      <Sha>2bf627cc6c96549d287a6b67b6909fd8a83b1ec8</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.GenAPI" Version="8.0.0-beta.26574.4">
+    <Dependency Name="Microsoft.DotNet.GenAPI" Version="8.0.0-beta.26618.1">
       <Uri>https://github.com/dotnet/arcade</Uri>
-      <Sha>5a85ac3c5c2908812f55f6e26a89f41ef9979d02</Sha>
+      <Sha>2bf627cc6c96549d287a6b67b6909fd8a83b1ec8</Sha>
     </Dependency>
     <Dependency Name="Microsoft.SourceLink.AzureRepos.Git" Version="8.0.0-beta.23409.2">
       <Uri>https://github.com/dotnet/sourcelink</Uri>
